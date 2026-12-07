@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Учёт ТМЦ (Полная версия)</title>
     <style>
-        :root { --bg: #1a1a2e; --card: #16213e; --accent: #4ecca3; --text: #eee; --danger: #e94560; }
+        :root { --bg: #1a1a2e; --card: #16213e; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
         body { background: var(--bg); color: var(--text); padding: 15px; font-size: 16px; }
         h1, h2 { font-size: 20px; margin-bottom: 15px; color: var(--accent); }
@@ -19,13 +19,13 @@
         input, select { width: 100%; padding: 10px; background: #0f3460; border: 1px solid #333; color: var(--text); border-radius: 5px; font-size: 16px; }
         button { width: 100%; padding: 12px; background: var(--accent); color: var(--bg); border: none; border-radius: 5px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; }
         .table-wrap { overflow-x: auto; margin-top: 15px; }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
         th, td { padding: 8px 4px; border-bottom: 1px solid #0f3460; }
         th { color: var(--accent); font-weight: normal; background: #0f3460; }
         .danger { color: var(--danger); font-weight: bold; }
-        .success { color: var(--accent); font-weight: bold; }
-        .plan-info { font-size: 12px; color: #aaa; margin-top: 5px; text-align: center; }
+        .warn { color: var(--warn); font-weight: bold; }
         .hidden { display: none; }
+        .delete-btn { background: var(--danger); padding: 4px 8px; font-size: 12px; margin: 0; width: auto; border-radius: 3px; }
     </style>
 </head>
 <body>
@@ -35,22 +35,18 @@
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('report', event)">Отчёт</button>
         <button class="tab-btn" onclick="showTab('history', event)">История</button>
-        <button class="tab-btn" onclick="showTab('plans', event)">План</button>
     </div>
 
-    <!-- ВКЛАДКА 1: ВВОД ДАННЫХ -->
     <div id="tab-report" class="tab-content active">
-        <h2>Внести данные за неделю</h2>
+        <h2>Внести данные</h2>
         
         <div class="form-group">
             <label>Студия:</label>
-            <select id="reportStudio" onchange="updateProductOptions(); updatePlan();">
-                <!-- Заполняется через JS -->
-            </select>
+            <select id="reportStudio" onchange="updateProductOptions(); updatePlan();"></select>
         </div>
 
         <div class="form-group">
-            <label>Основной продукт:</label>
+            <label>Продукт:</label>
             <select id="reportProduct" onchange="toggleBdrType(); updatePlan();">
                 <option value="БМ">БМ</option>
                 <option value="БДР">БДР</option>
@@ -59,81 +55,92 @@
 
         <div class="form-group hidden" id="bdrTypeGroup">
             <label>Вид БДР:</label>
-            <select id="reportBdrType" onchange="updatePlan()">
-                <!-- Заполняется через JS -->
-            </select>
+            <select id="reportBdrType" onchange="updatePlan()"></select>
         </div>
 
         <div class="form-group">
-            <label>Дата (неделя):</label>
-            <input type="date" id="reportDate" value="2027-01-01" onchange="updatePlan()">
+            <label>Дата начала:</label>
+            <input type="date" id="reportDate" onchange="updateDates(); updatePlan();">
         </div>
 
         <div class="form-group">
-            <label>Остаток на начало недели:</label>
-            <input type="number" id="startBalance" placeholder="Например: 4510">
+            <label>Дата конца (+7 дней):</label>
+            <input type="date" id="endDate" readonly style="opacity: 0.7;">
         </div>
 
         <div class="form-group">
-            <label>Поступление:</label>
-            <input type="number" id="postuplenie" placeholder="Например: 0">
-        </div>
-
-        <div class="form-group">
-            <label>Остаток на конец недели (Факт):</label>
+            <label>Остаток на конец (Факт):</label>
             <input type="number" id="endBalance" placeholder="Например: 3902">
         </div>
 
         <div class="form-group">
-            <label>Норма на неделю (подтянулась):</label>
-            <input type="number" id="plannedSales" readonly style="opacity: 0.7;">
-            <div class="plan-info" id="planInfo">Выберите данные</div>
+            <label>Поступление:</label>
+            <input type="number" id="postuplenie" placeholder="Например: 1000">
         </div>
 
-        <button onclick="addRecord()">Добавить запись</button>
+        <div class="form-group">
+            <label>Неснижаемый остаток:</label>
+            <input type="number" id="minStock" readonly style="opacity: 0.7;">
+        </div>
+
+        <div class="form-group">
+            <label>План на неделю:</label>
+            <input type="number" id="plannedSales" readonly style="opacity: 0.7;">
+        </div>
+
+        <button onclick="addRecord()">Добавить</button>
     </div>
 
-    <!-- ВКЛАДКА 2: ИСТОРИЯ -->
     <div id="tab-history" class="tab-content">
-        <h2>История и расчёт</h2>
-        <button onclick="clearHistory()" style="background: var(--danger); margin-bottom: 15px; font-size: 14px; padding: 8px;">Очистить историю</button>
+        <h2>История</h2>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
-                        <th>Неделя</th>
+                        <th>Период</th>
                         <th>Студия</th>
-                        <th>Товар</th>
-                        <th>Факт</th>
-                        <th>План</th>
-                        <th>Δ</th>
+                        <th>Остаток</th>
+                        <th>Факт/План</th>
+                        <th>Рекоменд.</th>
+                        <th>Недель</th>
+                        <th>Минус</th>
+                        <th>Удалить</th>
                     </tr>
                 </thead>
-                <tbody id="historyBody">
-                    <!-- Заполняется через JS -->
-                </tbody>
+                <tbody id="historyBody"></tbody>
             </table>
         </div>
     </div>
 
-    <!-- ВКЛАДКА 3: ПЛАНЫ -->
-    <div id="tab-plans" class="tab-content">
-        <h2>Планы на месяц (2027)</h2>
-        <div id="plansList" style="font-size:12px; color:#aaa;"></div>
-    </div>
-
     <script>
-        // --- БАЗА ДАННЫХ ПЛАНОВ НА 2027 ГОД (ВСЕ СТУДИИ) ---
+        const minStocks = {
+            "Остров мечты": { "БМ": 4800, "БДР": { "Красные гор": 4100, "Красные верт": 800, "Синие гор": 2300, "Синие верт": 600 } },
+            "Орион": { "БМ": 3500, "БДР": { "Общий": 2700 } },
+            "МКД": { "БМ": 1400, "БДР": { "Общий": 1100 } },
+            "Робостанция": { "БМ": 700, "БДР": { "Общий": 700 } },
+            "Атом": { "БМ": 900, "БДР": { "Общий": 700 } },
+            "СМП": { "БМ": 600, "БДР": { "Общий": 300 } },
+            "Е.гоу картинг": { "БМ": 200, "БДР": { "Общий": 400 } },
+            "Завидово": { "БМ": 700, "БДР": { "Общий": 700 } },
+            "Сказка": { "БМ": 3800, "БДР": { "Общий": 1800 } },
+            "ФБ Орион": { "БМ": 1800, "БДР": { "Общий": 1500 } },
+            "Лимпопо-96": { "БМ": 1300, "БДР": { "Общий": 700 } },
+            "Лимпопо-56": { "БМ": 700, "БДР": { "Общий": 300 } },
+            "Планета": { "БМ": 500, "БДР": { "Общий": 400 } },
+            "Берег": { "БМ": 1200, "БДР": { "Общий": 700 } },
+            "Н2О": { "БМ": 1600, "БДР": { "Общий": 700 } },
+            "Океанариум-36": { "БМ": 1100, "БДР": { "Общий": 1000 } },
+            "Океанариум-56": { "БМ": 800, "БДР": { "Общий": 1900 } },
+            "ТУР": { "БМ": 600, "БДР": { "Общий": 300 } },
+            "Лемар": { "БМ": 500, "БДР": { "Общий": 400 } },
+            "Тополя": { "БМ": 2400, "БДР": { "Общий": 300 } },
+            "Ловко": { "БМ": 300, "БДР": { "Общий": 100 } },
+            "Жуки": { "БМ": 500, "БДР": { "Общий": 200 } },
+            "Немо": { "БМ": 1500, "БДР": { "Общий": 800 } }
+        };
+
         const monthlyPlans = {
-            "Остров мечты": {
-                "БМ": [7726, 4976, 5893, 6548, 6024, 7333, 8643, 8643, 5238, 5238, 4976, 4976],
-                "БДР": {
-                    "Красные гор": [6494, 4183, 4953, 5504, 5063, 6164, 7265, 7265, 4403, 4403, 4183, 4183],
-                    "Красные верт": [1225, 789, 935, 1038, 955, 1163, 1371, 1371, 831, 831, 789, 789],
-                    "Синие гор": [3676, 2368, 2804, 3115, 2866, 3489, 4112, 4112, 2492, 2492, 2368, 2368],
-                    "Синие верт": [858, 552, 654, 727, 669, 814, 960, 960, 582, 582, 552, 552]
-                }
-            },
+            "Остров мечты": { "БМ": [7726, 4976, 5893, 6548, 6024, 7333, 8643, 8643, 5238, 5238, 4976, 4976], "БДР": { "Красные гор": [6494, 4183, 4953, 5504, 5063, 6164, 7265, 7265, 4403, 4403, 4183, 4183], "Красные верт": [1225, 789, 935, 1038, 955, 1163, 1371, 1371, 831, 831, 789, 789], "Синие гор": [3676, 2368, 2804, 3115, 2866, 3489, 4112, 4112, 2492, 2492, 2368, 2368], "Синие верт": [858, 552, 654, 727, 669, 814, 960, 960, 582, 582, 552, 552] } },
             "Орион": { "БМ": [4370, 1835, 2840, 2666, 5681, 7429, 8739, 8303, 3933, 3583, 3059, 2971], "БДР": { "Общий": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283] } },
             "МКД": { "БМ": [2418, 835, 1539, 1319, 1627, 2418, 3737, 3166, 1407, 616, 967, 1407], "БДР": { "Общий": [1809, 625, 1151, 987, 1217, 1809, 2795, 2368, 1052, 460, 723, 1052] } },
             "Робостанция": { "БМ": [1015, 525, 560, 630, 875, 1120, 1120, 1155, 665, 735, 630, 665], "БДР": { "Общий": [1121, 580, 619, 696, 967, 1237, 1237, 1276, 735, 812, 696, 735] } },
@@ -158,7 +165,6 @@
             "Немо": { "БМ": [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500], "БДР": { "Общий": [800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800] } }
         };
 
-        // Загружаем записи из памяти телефона/компьютера при запуске
         let records = JSON.parse(localStorage.getItem('tmcRecordsFinal')) || [];
 
         function showTab(tabName, event) {
@@ -206,6 +212,15 @@
             }
         }
 
+        function updateDates() {
+            const startStr = document.getElementById('reportDate').value;
+            if (!startStr) return;
+            const startDate = new Date(startStr);
+            const endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 7);
+            document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+        }
+
         function updatePlan() {
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
@@ -216,21 +231,21 @@
             const monthIndex = date.getMonth();
             
             let monthPlan = 0;
-            let typeName = "";
+            let minStock = 0;
 
             if (product === 'БМ') {
                 monthPlan = monthlyPlans[studio]["БМ"][monthIndex];
-                typeName = "БМ";
+                minStock = minStocks[studio]["БМ"];
             } else {
                 const bdrType = document.getElementById('reportBdrType').value;
-                monthPlan = monthlyPlans[studio]["БДР"][bdrType][monthIndex];
-                typeName = `БДР (${bdrType})`;
+                if (monthlyPlans[studio]["БДР"][bdrType]) {
+                    monthPlan = monthlyPlans[studio]["БДР"][bdrType][monthIndex];
+                    minStock = minStocks[studio]["БДР"][bdrType];
+                }
             }
 
-            const weekPlan = Math.round(monthPlan / 4);
-            
-            document.getElementById('plannedSales').value = weekPlan;
-            document.getElementById('planInfo').textContent = `План на месяц [${typeName}]: ${monthPlan}. Норма на неделю: ~${weekPlan}`;
+            document.getElementById('plannedSales').value = Math.round(monthPlan / 4);
+            document.getElementById('minStock').value = minStock;
         }
 
         function addRecord() {
@@ -242,26 +257,34 @@
                 typeName += ` (${document.getElementById('reportBdrType').value})`;
             }
 
-            const date = document.getElementById('reportDate').value;
-            const start = parseFloat(document.getElementById('startBalance').value) || 0;
+            const startDate = document.getElementById('reportDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const end = parseFloat(document.getElementById('endBalance').value);
             const post = parseFloat(document.getElementById('postuplenie').value) || 0;
-            const end = parseFloat(document.getElementById('endBalance').value) || 0;
             const plan = parseFloat(document.getElementById('plannedSales').value) || 0;
+            const minStock = parseFloat(document.getElementById('minStock').value) || 0;
 
-            if (!date || (start === 0 && post === 0 && end === 0)) {
-                alert("Заполните остатки и дату!");
+            if (!startDate || isNaN(end)) {
+                alert("Заполните дату и остаток!");
                 return;
             }
 
-            const factSales = (start + post) - end;
+            const factSales = (end + post) - minStock;
+            let recommendation = (minStock + plan) - end;
+            if (recommendation < 0) recommendation = 0;
+            if (recommendation > 0) recommendation = Math.ceil(recommendation / 100) * 100;
+            let weeksLeft = plan > 0 ? (end / plan).toFixed(1) : 0;
+            let minus = end < minStock ? end - minStock : 0;
 
-            // Добавляем в массив и СОХРАНЯЕМ в память
-            records.push({ date, studio, product: typeName, start, post, end, plan, factSales });
+            records.push({ 
+                startDate, endDate, studio, product: typeName, 
+                end, post, plan, minStock, factSales, recommendation, weeksLeft, minus 
+            });
+            
             localStorage.setItem('tmcRecordsFinal', JSON.stringify(records));
             
-            document.getElementById('startBalance').value = '';
-            document.getElementById('postuplenie').value = '';
             document.getElementById('endBalance').value = '';
+            document.getElementById('postuplenie').value = '';
 
             document.getElementById('tab-report').classList.remove('active');
             document.getElementById('tab-history').classList.add('active');
@@ -271,11 +294,10 @@
             renderHistory();
         }
 
-        // Функция очистки истории (на всякий случай)
-        function clearHistory() {
-            if(confirm("Точно удалить всю историю?")) {
-                records = [];
-                localStorage.removeItem('tmcRecordsFinal');
+        function deleteRecord(index) {
+            if(confirm("Удалить эту запись?")) {
+                records.splice(index, 1);
+                localStorage.setItem('tmcRecordsFinal', JSON.stringify(records));
                 renderHistory();
             }
         }
@@ -284,54 +306,37 @@
             const tbody = document.getElementById('historyBody');
             tbody.innerHTML = '';
             if (records.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6">Нет записей</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8">Нет записей</td></tr>';
                 return;
             }
 
-            records.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(r => {
-                const diff = r.factSales - r.plan;
-                const diffClass = diff >= 0 ? 'success' : 'danger';
-                const diffSign = diff >= 0 ? '+' : '';
-
-                const d = new Date(r.date);
-                const dateStr = `${d.getDate().toString().padStart(2, '0')}.${(d.getMonth()+1).toString().padStart(2, '0')}`;
+            records.sort((a, b) => new Date(b.startDate) - new Date(a.startDate)).forEach((r, index) => {
+                const sd = new Date(r.startDate);
+                const ed = new Date(r.endDate);
+                const dateRange = `${sd.getDate().toString().padStart(2, '0')}.${(sd.getMonth()+1).toString().padStart(2, '0')} - ${ed.getDate().toString().padStart(2, '0')}.${(ed.getMonth()+1).toString().padStart(2, '0')}`;
+                const minusClass = r.minus < 0 ? 'danger' : '';
 
                 tbody.innerHTML += `
                     <tr>
-                        <td>${dateStr}</td>
-                        <td>${r.studio}</td>
-                        <td>${r.product}</td>
-                        <td>${r.factSales}</td>
-                        <td>${r.plan}</td>
-                        <td class="${diffClass}">${diffSign}${diff}</td>
+                        <td>${dateRange}</td>
+                        <td>${r.studio}<br><small>${r.product}</small></td>
+                        <td>${r.end}</td>
+                        <td>${r.factSales} <br><small>(${r.plan})</small></td>
+                        <td class="warn">${r.recommendation > 0 ? r.recommendation : '—'}</td>
+                        <td>${r.weeksLeft}</td>
+                        <td class="${minusClass}">${r.minus < 0 ? r.minus : '—'}</td>
+                        <td><button class="delete-btn" onclick="deleteRecord(${index})">X</button></td>
                     </tr>
                 `;
             });
         }
 
-        function renderPlansList() {
-            const container = document.getElementById('plansList');
-            let html = '';
-            for (const [studio, products] of Object.entries(monthlyPlans)) {
-                html += `<strong>${studio}</strong><br>`;
-                html += `БМ: ${products['БМ'].join(' | ')}<br>`;
-                if (products['БДР']) {
-                    for (const [type, arr] of Object.entries(products['БДР'])) {
-                        html += `&nbsp;&nbsp;БДР (${type}): ${arr.join(' | ')}<br>`;
-                    }
-                }
-                html += `<br>`;
-            }
-            container.innerHTML = html;
-        }
-
-        // Запуск
         initStudios();
-        renderHistory();
-        renderPlansList();
+        document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
+        updateDates();
         updateProductOptions();
-        toggleBdrType();
         updatePlan();
+        renderHistory();
     </script>
 </body>
 </html>
