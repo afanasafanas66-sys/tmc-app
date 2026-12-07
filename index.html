@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (Реальные нормы)</title>
+    <title>Учёт ТМЦ (Реальные нормы + Логика)</title>
     <style>
         :root { --bg: #1a1a2e; --card: #16213e; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -30,7 +30,7 @@
 </head>
 <body>
 
-    <h1>📦 Учёт ТМЦ (Реальные нормы)</h1>
+    <h1>📦 Учёт ТМЦ (Логика)</h1>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('report', event)">Отчёт</button>
@@ -59,23 +59,28 @@
         </div>
 
         <div class="form-group">
-            <label>Дата начала:</label>
+            <label>Дата начала (например, 23.11):</label>
             <input type="date" id="reportDate" onchange="updateDates(); updatePlan();">
         </div>
 
         <div class="form-group">
-            <label>Дата конца (+7 дней):</label>
+            <label>Дата конца (автоматически +7 дней):</label>
             <input type="date" id="endDate" readonly style="opacity: 0.7;">
         </div>
 
         <div class="form-group">
-            <label>Остаток на конец (Факт):</label>
-            <input type="number" id="endBalance" placeholder="Например: 3902">
+            <label>Остаток на начало недели:</label>
+            <input type="number" id="startBalance" placeholder="Например: 4500">
         </div>
 
         <div class="form-group">
-            <label>Поступление:</label>
+            <label>Поступление за неделю:</label>
             <input type="number" id="postuplenie" placeholder="Например: 1000">
+        </div>
+
+        <div class="form-group">
+            <label>Остаток на конец недели:</label>
+            <input type="number" id="endBalance" placeholder="Например: 3900">
         </div>
 
         <div class="form-group">
@@ -99,7 +104,9 @@
                     <tr>
                         <th>Период</th>
                         <th>Студия</th>
-                        <th>Ост.</th>
+                        <th>Нач.</th>
+                        <th>Пост.</th>
+                        <th>Кон.</th>
                         <th>Факт/План</th>
                         <th>Реком.</th>
                         <th>Нед.</th>
@@ -113,7 +120,6 @@
     </div>
 
     <script>
-        // --- ВОТ ТВОИ РЕАЛЬНЫЕ НОРМЫ ---
         const minStocks = {
             "Остров мечты": { "БМ": 3000, "БДР": { "Красные гор": 1000, "Красные верт": 500, "Синие гор": 1000, "Синие верт": 500 } },
             "Орион": { "БМ": 2000, "БДР": { "Горизонтальный": 2000 } },
@@ -166,7 +172,7 @@
             "Немо": { "БМ": [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500], "БДР": { "Общий": [800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800] } }
         };
 
-        let records = JSON.parse(localStorage.getItem('tmcRecordsReal')) || [];
+        let records = JSON.parse(localStorage.getItem('tmcRecordsLogic')) || [];
 
         function showTab(tabName, event) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -260,17 +266,20 @@
 
             const startDate = document.getElementById('reportDate').value;
             const endDate = document.getElementById('endDate').value;
-            const end = parseFloat(document.getElementById('endBalance').value);
+            const start = parseFloat(document.getElementById('startBalance').value) || 0;
             const post = parseFloat(document.getElementById('postuplenie').value) || 0;
+            const end = parseFloat(document.getElementById('endBalance').value) || 0;
             const plan = parseFloat(document.getElementById('plannedSales').value) || 0;
             const minStock = parseFloat(document.getElementById('minStock').value) || 0;
 
-            if (!startDate || isNaN(end)) {
-                alert("Заполните дату и остаток!");
+            if (!startDate || (start === 0 && end === 0)) {
+                alert("Заполните дату и остатки!");
                 return;
             }
 
-            const factSales = (end + post) - minStock;
+            // Факт реализации: Остаток на начало + Поступление - Остаток на конец
+            const factSales = (start + post) - end;
+
             let recommendation = (minStock + plan) - end;
             if (recommendation < 0) recommendation = 0;
             if (recommendation > 0) recommendation = Math.ceil(recommendation / 100) * 100;
@@ -279,13 +288,14 @@
 
             records.push({ 
                 startDate, endDate, studio, product: typeName, 
-                end, post, plan, minStock, factSales, recommendation, weeksLeft, minus 
+                start, post, end, plan, minStock, factSales, recommendation, weeksLeft, minus 
             });
             
-            localStorage.setItem('tmcRecordsReal', JSON.stringify(records));
+            localStorage.setItem('tmcRecordsLogic', JSON.stringify(records));
             
-            document.getElementById('endBalance').value = '';
+            document.getElementById('startBalance').value = '';
             document.getElementById('postuplenie').value = '';
+            document.getElementById('endBalance').value = '';
 
             document.getElementById('tab-report').classList.remove('active');
             document.getElementById('tab-history').classList.add('active');
@@ -298,7 +308,7 @@
         function deleteRecord(index) {
             if(confirm("Удалить эту запись?")) {
                 records.splice(index, 1);
-                localStorage.setItem('tmcRecordsReal', JSON.stringify(records));
+                localStorage.setItem('tmcRecordsLogic', JSON.stringify(records));
                 renderHistory();
             }
         }
@@ -307,7 +317,7 @@
             const tbody = document.getElementById('historyBody');
             tbody.innerHTML = '';
             if (records.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8">Нет записей</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="10">Нет записей</td></tr>';
                 return;
             }
 
@@ -321,6 +331,8 @@
                     <tr>
                         <td>${dateRange}</td>
                         <td>${r.studio}<br><small>${r.product}</small></td>
+                        <td>${r.start}</td>
+                        <td>${r.post}</td>
                         <td>${r.end}</td>
                         <td>${r.factSales} <br><small>(${r.plan})</small></td>
                         <td class="warn">${r.recommendation > 0 ? r.recommendation : '—'}</td>
