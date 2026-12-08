@@ -388,4 +388,302 @@
         }
 
         function updateStartProductOptions() {
-            const studio = document.getElementById('start
+            const studio = document.getElementById('startStudio').value;
+            const bdrSelect = document.getElementById('startBdrType');
+            bdrSelect.innerHTML = '';
+            if (monthlyPlans[studio] && monthlyPlans[studio]["БДР"]) {
+                for (const type in monthlyPlans[studio]["БДР"]) {
+                    const option = document.createElement('option');
+                    option.value = type;
+                    option.textContent = type;
+                    bdrSelect.appendChild(option);
+                }
+            }
+        }
+
+        function toggleStartBdrType() {
+            const product = document.getElementById('startProduct').value;
+            const group = document.getElementById('startBdrTypeGroup');
+            if (product === 'БДР') {
+                group.classList.remove('hidden');
+            } else {
+                group.classList.add('hidden');
+            }
+        }
+
+        function addStartRecord() {
+            const studio = document.getElementById('startStudio').value;
+            const product = document.getElementById('startProduct').value;
+            let typeName = product;
+            if (product === 'БДР') typeName += ` (${document.getElementById('startBdrType').value})`;
+
+            const start = parseFloat(document.getElementById('startBalanceInput').value) || 0;
+            const post = parseFloat(document.getElementById('startPostInput').value) || 0;
+
+            if (start === 0 && post === 0) {
+                alert("Заполните стартовые данные!");
+                return;
+            }
+
+            // Ищем, есть ли уже запись для этой студии/продукта
+            let existingIdx = records.findIndex(r => r.studio === studio && r.product === typeName && r.isStart);
+            
+            const end = (start + post); // В старте мы не знаем реализацию, считаем что осталось столько же (или 0, если продали все, но мы берем 0 реализацию для старта)
+            // На самом деле для старта мы просто фиксируем остаток на конец 1-й недели (на 04.01). 
+            // Но по твоей логике: "Остаток на 28.12" + "Поступления" - "Реализация" = "Остаток на 04.01".
+            // Так как реализации еще нет, остаток на 04.01 = start + post. 
+            // Вводить остаток на 04.01 мы будем уже в "Отчете".
+
+            const startRecord = { 
+                startDate: '2026-12-28', endDate: '2027-01-04', studio, product: typeName, 
+                start: start, post: post, end: start + post, plan: 0, minStock: 0, factSales: 0, recommendation: 0, weeksLeft: 0, minus: 0,
+                isStart: true
+            };
+
+            if (existingIdx >= 0) {
+                records[existingIdx] = startRecord;
+            } else {
+                records.push(startRecord);
+            }
+
+            localStorage.setItem('tmcERP_records', JSON.stringify(records));
+            
+            // Обновляем склад
+            if (product === 'БМ') warehouse.bm -= post;
+            else if (product === 'Бумага А6') warehouse.paper -= post;
+            else if (product === 'БДР') warehouse.bdr[document.getElementById('startBdrType').value] -= post;
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
+
+            alert("Старт для студии зафиксирован!");
+            document.getElementById('startBalanceInput').value = '';
+            document.getElementById('startPostInput').value = '';
+        }
+
+        function updatePlan() {
+            const studio = document.getElementById('reportStudio').value;
+            const product = document.getElementById('reportProduct').value;
+            const dateStr = document.getElementById('reportDate').value;
+            if (!dateStr || !studio) return;
+            
+            const date = new Date(dateStr);
+            const monthIndex = date.getMonth();
+            let monthPlan = 0, minStock = 0;
+            let typeName = product;
+
+            if (product === 'БМ') {
+                monthPlan = monthlyPlans[studio]["БМ"][monthIndex];
+                minStock = minStocks[studio]["БМ"];
+            } else if (product === 'БДР') {
+                const bdrType = document.getElementById('reportBdrType').value;
+                if (monthlyPlans[studio]["БДР"][bdrType]) {
+                    monthPlan = monthlyPlans[studio]["БДР"][bdrType][monthIndex];
+                    minStock = minStocks[studio]["БДР"][bdrType];
+                }
+                typeName += ` (${bdrType})`;
+            } else {
+                let totalTMC = monthlyPlans[studio]["БМ"][monthIndex] || 0;
+                for (const type in monthlyPlans[studio]["БДР"]) {
+                    totalTMC += monthlyPlans[studio]["БДР"][type][monthIndex] || 0;
+                }
+                monthPlan = Math.round(totalTMC * (paperRatios[studio] || 12.0));
+                minStock = 0; 
+            }
+
+            document.getElementById('plannedSales').value = Math.round(monthPlan / 4);
+            document.getElementById('minStock').value = minStock;
+
+            // АВТОПОДСТАНОВКА ОСТАТКА НА НАЧАЛО
+            // Ищем самую свежую запись по этой студии и продукту
+            let latestRecord = null;
+            let latestDate = new Date(0); // Начало времен
+
+            records.forEach(r => {
+                if (r.studio === studio && r.product === typeName) {
+                    const d = new Date(r.endDate);
+                    if (d > latestDate) {
+                        latestDate = d;
+                        latestRecord = r;
+                    }
+                }
+            });
+
+            if (latestRecord) {
+                document.getElementById('startBalance').value = latestRecord.end;
+            } else {
+                document.getElementById('startBalance').value = 0;
+            }
+        }
+
+        function addRecord() {
+            const studio = document.getElementById('reportStudio').value;
+            const product = document.getElementById('reportProduct').value;
+            let typeName = product;
+            if (product === 'БДР') typeName += ` (${document.getElementById('reportBdrType').value})`;
+
+            const endDate = document.getElementById('reportDate').value;
+            const start = parseFloat(document.getElementById('startBalance').value) || 0;
+            const post = parseFloat(document.getElementById('postuplenie').value) || 0;
+            const end = parseFloat(document.getElementById('endBalance').value) || 0;
+            const plan = parseFloat(document.getElementById('plannedSales').value) || 0;
+            const minStock = parseFloat(document.getElementById('minStock').value) || 0;
+
+            if (!endDate || end === 0) {
+                alert("Заполните остаток на конец!");
+                return;
+            }
+
+            // СПИСЫВАЕМ СО СКЛАДА
+            if (product === 'БМ') warehouse.bm -= post;
+            else if (product === 'Бумага А6') warehouse.paper -= post;
+            else if (product === 'БДР') warehouse.bdr[document.getElementById('reportBdrType').value] -= post;
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
+
+            const factSales = (start + post) - end;
+            let recommendation = (minStock + plan) - end;
+            if (recommendation < 0) recommendation = 0;
+            if (recommendation > 0) recommendation = Math.ceil(recommendation / 100) * 100;
+            let weeksLeft = plan > 0 ? (end / plan).toFixed(1) : 0;
+            let minus = end < minStock ? end - minStock : 0;
+
+            // Дата начала - это предыдущая дата конца
+            const sd = new Date(endDate);
+            sd.setDate(sd.getDate() - 7);
+            const startDateStr = sd.toISOString().split('T')[0];
+
+            records.push({ 
+                startDate: startDateStr, endDate, studio, product: typeName, 
+                start, post, end, plan, minStock, factSales, recommendation, weeksLeft, minus, isStart: false
+            });
+            
+            localStorage.setItem('tmcERP_records', JSON.stringify(records));
+            
+            document.getElementById('postuplenie').value = '';
+            document.getElementById('endBalance').value = '';
+
+            alert("Запись добавлена, склад обновлен!");
+            showTab('history', {target: document.querySelectorAll('.tab-btn')[2]});
+        }
+
+        function deleteRecord(index) {
+            if(confirm("Удалить запись и вернуть товар на склад?")) {
+                const r = records[index];
+                if (r.product.includes('БМ')) warehouse.bm += r.post;
+                else if (r.product.includes('Бумага')) warehouse.paper += r.post;
+                else if (r.product.includes('БДР')) {
+                    const type = r.product.match(/\((.*?)\)/)[1];
+                    warehouse.bdr[type] = (warehouse.bdr[type] || 0) + r.post;
+                }
+                localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
+
+                records.splice(index, 1);
+                localStorage.setItem('tmcERP_records', JSON.stringify(records));
+                renderHistory();
+            }
+        }
+
+        function openEdit(index) {
+            editingIndex = index;
+            const r = records[index];
+            document.getElementById('editPost').value = r.post;
+            document.getElementById('editEnd').value = r.end;
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('editModal').classList.remove('active');
+            editingIndex = -1;
+        }
+
+        function saveEdit() {
+            const r = records[editingIndex];
+            const newPost = parseFloat(document.getElementById('editPost').value) || 0;
+            const newEnd = parseFloat(document.getElementById('editEnd').value) || 0;
+
+            const diff = newPost - r.post;
+            if (r.product.includes('БМ')) warehouse.bm -= diff;
+            else if (r.product.includes('Бумага')) warehouse.paper -= diff;
+            else if (r.product.includes('БДР')) {
+                const type = r.product.match(/\((.*?)\)/)[1];
+                warehouse.bdr[type] = (warehouse.bdr[type] || 0) - diff;
+            }
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
+
+            r.post = newPost;
+            r.end = newEnd;
+            r.factSales = (r.start + newPost) - newEnd;
+            
+            let rec = (r.minStock + r.plan) - newEnd;
+            if (rec < 0) rec = 0;
+            if (rec > 0) rec = Math.ceil(rec / 100) * 100;
+            r.recommendation = rec;
+            r.weeksLeft = r.plan > 0 ? (newEnd / r.plan).toFixed(1) : 0;
+            r.minus = newEnd < r.minStock ? newEnd - r.minStock : 0;
+
+            localStorage.setItem('tmcERP_records', JSON.stringify(records));
+            closeModal();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('historyBody');
+            tbody.innerHTML = '';
+            records.sort((a, b) => new Date(b.endDate) - new Date(a.endDate)).forEach((r, index) => {
+                const sd = new Date(r.startDate);
+                const ed = new Date(r.endDate);
+                const dateRange = `${sd.getDate()}.${(sd.getMonth()+1)} - ${ed.getDate()}.${(ed.getMonth()+1)}`;
+                const diff = r.factSales - r.plan;
+                const diffColor = diff >= 0 ? 'success' : 'danger';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${dateRange}${r.isStart ? '<br><small style="color:#3498db">СТАРТ</small>' : ''}</td>
+                        <td>${r.studio}<br><small>${r.product}</small></td>
+                        <td>${r.start}</td>
+                        <td>${r.post}</td>
+                        <td>${r.end}</td>
+                        <td>${r.factSales} <br><small class="${diffColor}">(${r.plan})</small></td>
+                        <td>
+                            <button class="btn-small btn-edit" onclick="openEdit(${index})">✏️</button>
+                            <button class="btn-small btn-del" onclick="deleteRecord(${index})">🗑️</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderDashboard() {
+            let red = 0, yellow = 0, green = 0;
+            let html = '';
+            
+            for (const studio in monthlyPlans) {
+                // Берем последнюю не-стартовую запись
+                const studioRecords = records.filter(r => r.studio === studio && !r.isStart);
+                const lastRecord = studioRecords.length > 0 ? studioRecords[0] : null;
+                
+                if (lastRecord) {
+                    if (lastRecord.minus < 0) {
+                        red++;
+                        html += `<div class="light-card red" style="margin-bottom:5px; text-align:left;"><strong>${studio}</strong><br><small>Уход в минус на ${Math.abs(lastRecord.minus)} шт.</small></div>`;
+                    } else if (lastRecord.weeksLeft < 1.5 && lastRecord.weeksLeft > 0) {
+                        yellow++;
+                        html += `<div class="light-card yellow" style="margin-bottom:5px; text-align:left;"><strong>${studio}</strong><br><small>Осталось на ${lastRecord.weeksLeft} нед.</small></div>`;
+                    } else {
+                        green++;
+                    }
+                }
+            }
+            document.getElementById('countRed').innerText = red;
+            document.getElementById('countYellow').innerText = yellow;
+            document.getElementById('countGreen').innerText = green;
+            document.getElementById('dashboardList').innerHTML = html || '<p>Пока нет данных для анализа</p>';
+        }
+
+        // --- ЗАПУСК ---
+        initStudios();
+        document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
+        updateProductOptions();
+        updateStartProductOptions();
+        toggleStartType();
+    </script>
+</body>
+</html>
