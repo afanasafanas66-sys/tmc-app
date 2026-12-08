@@ -58,24 +58,13 @@
 
     <!-- ВКЛАДКА: СВЕТОФОР -->
     <div id="tab-dashboard" class="tab-content active">
-        <h2>Статус студий (Неделя)</h2>
+        <h2>Статус студий</h2>
         <div class="traffic-light">
-            <div class="light-card red" onclick="filterDashboard('red')">
-                <h3>🔴 Критично</h3>
-                <p id="countRed">0</p>
-            </div>
-            <div class="light-card yellow" onclick="filterDashboard('yellow')">
-                <h3>🟡 Внимание</h3>
-                <p id="countYellow">0</p>
-            </div>
-            <div class="light-card green" onclick="filterDashboard('green')">
-                <h3>🟢 В норме</h3>
-                <p id="countGreen">0</p>
-            </div>
+            <div class="light-card red"><h3>🔴 Критично</h3><p id="countRed">0</p></div>
+            <div class="light-card yellow"><h3>🟡 Внимание</h3><p id="countYellow">0</p></div>
+            <div class="light-card green"><h3>🟢 В норме</h3><p id="countGreen">0</p></div>
         </div>
-        <div id="dashboardList">
-            <!-- Список студий со статусами -->
-        </div>
+        <div id="dashboardList"></div>
     </div>
 
     <!-- ВКЛАДКА: ОТЧЕТ -->
@@ -151,20 +140,21 @@
     <!-- ВКЛАДКА: СКЛАД -->
     <div id="tab-warehouse" class="tab-content">
         <h2>Главный Склад</h2>
-        <p style="font-size:12px; color:#aaa; margin-bottom:10px;">Внесите стартовые остатки на 1 января, чтобы начать учёт.</p>
+        <p style="font-size:12px; color:#aaa; margin-bottom:10px;">Внесите остатки и нажмите "Сохранить".</p>
+        
         <div class="form-group">
             <label>Остаток БМ:</label>
-            <input type="number" id="whBm" onchange="saveWarehouse()">
+            <input type="number" id="whBm">
         </div>
         <div class="form-group">
             <label>Остаток Бумаги А6:</label>
-            <input type="number" id="whPaper" onchange="saveWarehouse()">
+            <input type="number" id="whPaper">
         </div>
-        <div id="warehouseBdrList">
-            <!-- Список видов БДР на складе -->
-        </div>
+        <div id="warehouseBdrList"></div>
 
-        <h3 style="margin-top:20px; color:var(--accent);">Запас на 3 недели</h3>
+        <button onclick="saveWarehouseFromInputs()" style="background: var(--edit);">Сохранить остатки склада</button>
+
+        <h3 style="margin-top:20px; color:var(--accent);">Статус запаса</h3>
         <div id="warehouseStatus" style="margin-top:10px;"></div>
     </div>
 
@@ -252,16 +242,14 @@
             "Парк Горького": { "БМ": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
         };
 
-        const paperRatios = {
-            "Остров мечты": 14.5, "Орион": 13.2, "МКД": 12.4, "Атом": 14.8, "СМП": 11.5, "Е.гоу картинг": 10.2, "Лимпопо-96": 13.1, "Лимпопо-56": 12.8, "Жуки": 14.1, "Берег": 12.5, "Н2О": 11.9, "Океанариум-36": 13.8, "Лемар": 12.0, "Тополя": 10.5, "Немо": 11.2, "Сказка": 12.0, "ФБ Орион": 12.0, "Завидово": 12.0, "Океанариум-56": 12.0, "ТУР": 12.0, "Ловко": 12.0, "Планета": 12.0, "Робостанция": 12.0, "Парк Горького": 12.0
-        };
+        const paperRatios = { "Остров мечты": 14.5, "Орион": 13.2, "МКД": 12.4, "Атом": 14.8, "СМП": 11.5, "Е.гоу картинг": 10.2, "Лимпопо-96": 13.1, "Лимпопо-56": 12.8, "Жуки": 14.1, "Берег": 12.5, "Н2О": 11.9, "Океанариум-36": 13.8, "Лемар": 12.0, "Тополя": 10.5, "Немо": 11.2, "Сказка": 12.0, "ФБ Орион": 12.0, "Завидово": 12.0, "Океанариум-56": 12.0, "ТУР": 12.0, "Ловко": 12.0, "Планета": 12.0, "Робостанция": 12.0, "Парк Горького": 12.0 };
 
-        // Глобальные переменные
+        // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
         let records = JSON.parse(localStorage.getItem('tmcERP_records')) || [];
         let warehouse = JSON.parse(localStorage.getItem('tmcERP_warehouse')) || { bm: 0, paper: 0, bdr: {} };
         let editingIndex = -1;
 
-        // --- ЛОГИКА ОТОБРАЖЕНИЯ ВКЛАДОК ---
+        // --- ОТОБРАЖЕНИЕ ВКЛАДОК ---
         function showTab(tabName, event) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
@@ -271,7 +259,6 @@
             if (tabName === 'dashboard') renderDashboard();
             if (tabName === 'history') renderHistory();
             if (tabName === 'warehouse') renderWarehouse();
-            if (tabName === 'orders') renderOrders();
         }
 
         // --- ИНИЦИАЛИЗАЦИЯ ---
@@ -351,7 +338,46 @@
             document.getElementById('minStock').value = minStock;
         }
 
-        // --- РАБОТА С ДАННЫМИ ---
+        // --- СКЛАД ---
+        function saveWarehouseFromInputs() {
+            warehouse.bm = parseFloat(document.getElementById('whBm').value) || 0;
+            warehouse.paper = parseFloat(document.getElementById('whPaper').value) || 0;
+            
+            // Сохраняем БДР
+            document.querySelectorAll('.bdr-wh-input').forEach(input => {
+                warehouse.bdr[input.dataset.type] = parseFloat(input.value) || 0;
+            });
+            
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
+            alert("Данные склада успешно сохранены!");
+            renderWarehouse();
+        }
+
+        function renderWarehouse() {
+            document.getElementById('whBm').value = warehouse.bm;
+            document.getElementById('whPaper').value = warehouse.paper;
+            
+            const bdrList = document.getElementById('warehouseBdrList');
+            bdrList.innerHTML = '';
+            const allTypes = new Set();
+            for (const s in minStocks) {
+                if (minStocks[s]["БДР"]) {
+                    for (const t in minStocks[s]["БДР"]) allTypes.add(t);
+                }
+            }
+            
+            allTypes.forEach(type => {
+                const val = warehouse.bdr[type] || 0;
+                bdrList.innerHTML += `
+                    <div class="form-group">
+                        <label>БДР (${type}):</label>
+                        <input type="number" class="bdr-wh-input" data-type="${type}" value="${val}">
+                    </div>
+                `;
+            });
+        }
+
+        // --- ОТЧЕТЫ ---
         function addRecord() {
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
@@ -380,7 +406,7 @@
                 const type = document.getElementById('reportBdrType').value;
                 warehouse.bdr[type] = (warehouse.bdr[type] || 0) - post;
             }
-            saveWarehouseData();
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
 
             const factSales = (start + post) - end;
             let recommendation = (minStock + plan) - end;
@@ -396,17 +422,19 @@
             
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
             
-            // Очистка
+            // Очистка полей
             document.getElementById('startBalance').value = '';
             document.getElementById('postuplenie').value = '';
             document.getElementById('endBalance').value = '';
 
+            alert("Запись добавлена, склад обновлен!");
             showTab('history', {target: document.querySelectorAll('.tab-btn')[2]});
         }
 
         function deleteRecord(index) {
             if(confirm("Удалить запись и вернуть товар на склад?")) {
                 const r = records[index];
+                
                 // ВОЗВРАЩАЕМ НА СКЛАД
                 if (r.product.includes('БМ')) warehouse.bm += r.post;
                 else if (r.product.includes('Бумага')) warehouse.paper += r.post;
@@ -414,7 +442,7 @@
                     const type = r.product.match(/\((.*?)\)/)[1];
                     warehouse.bdr[type] = (warehouse.bdr[type] || 0) + r.post;
                 }
-                saveWarehouseData();
+                localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
 
                 records.splice(index, 1);
                 localStorage.setItem('tmcERP_records', JSON.stringify(records));
@@ -450,7 +478,7 @@
                 const type = r.product.match(/\((.*?)\)/)[1];
                 warehouse.bdr[type] = (warehouse.bdr[type] || 0) - diff;
             }
-            saveWarehouseData();
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
 
             // Обновляем данные
             r.post = newPost;
@@ -470,7 +498,7 @@
             renderHistory();
         }
 
-        // --- ОТРИСОВКА ---
+        // --- ОТРИСОВКА ИСТОРИИ И СВЕТОФОРА ---
         function renderHistory() {
             const tbody = document.getElementById('historyBody');
             tbody.innerHTML = '';
@@ -498,48 +526,12 @@
             });
         }
 
-        function saveWarehouseData() {
-            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
-        }
-
-        function renderWarehouse() {
-            document.getElementById('whBm').value = warehouse.bm;
-            document.getElementById('whPaper').value = warehouse.paper;
-            
-            const bdrList = document.getElementById('warehouseBdrList');
-            bdrList.innerHTML = '';
-            const allTypes = new Set();
-            for (const s in minStocks) {
-                if (minStocks[s]["БДР"]) {
-                    for (const t in minStocks[s]["БДР"]) allTypes.add(t);
-                }
-            }
-            allTypes.forEach(type => {
-                bdrList.innerHTML += `
-                    <div class="form-group">
-                        <label>Остаток БДР (${type}):</label>
-                        <input type="number" value="${warehouse.bdr[type] || 0}" onchange="updateBdrWh('${type}', this.value)">
-                    </div>
-                `;
-            });
-            
-            // Считаем статус запаса
-            const statusDiv = document.getElementById('warehouseStatus');
-            statusDiv.innerHTML = `<p>БМ: ${warehouse.bm} шт. <br> Бумага: ${warehouse.paper} шт.</p>`;
-        }
-
-        function updateBdrWh(type, val) {
-            warehouse.bdr[type] = parseFloat(val) || 0;
-            saveWarehouseData();
-        }
-
         function renderDashboard() {
             let red = 0, yellow = 0, green = 0;
             let html = '';
             
-            // Просто анализируем последние записи по каждой студии
             for (const studio in monthlyPlans) {
-                const lastRecord = records.find(r => r.studio === studio); // Берем первую (самую новую)
+                const lastRecord = records.find(r => r.studio === studio); 
                 if (lastRecord) {
                     if (lastRecord.minus < 0) {
                         red++;
@@ -562,26 +554,13 @@
             document.getElementById('dashboardList').innerHTML = html || '<p>Пока нет данных для анализа</p>';
         }
 
-        function renderOrders() {
-            const div = document.getElementById('ordersList');
-            div.innerHTML = '<h3>Состояние склада:</h3>';
-            
-            let html = '';
-            if (warehouse.bm > 0) {
-                let weeks = (warehouse.bm / 10000).toFixed(1); // Грубый расчет
-                html += `<p>БМ: хватит на ${weeks} недель.</p>`;
-            }
-            
-            div.innerHTML += html;
-            div.innerHTML += '<p style="color:#aaa; font-size:12px; margin-top:20px;">(Детальный расчет появится, когда будет накоплена история реализаций по всем студиям)</p>';
-        }
-
         // --- ЗАПУСК ---
         initStudios();
         document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
         updateDates();
         updateProductOptions();
         updatePlan();
+        renderWarehouse();
     </script>
 </body>
 </html>
