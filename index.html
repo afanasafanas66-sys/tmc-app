@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (ERP v3.0)</title>
+    <title>Учёт ТМЦ (ERP v5.0)</title>
     <style>
         :root { --bg: #12121a; --card: #1e1e2d; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; --edit: #3498db; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -54,6 +54,7 @@
         <button class="tab-btn" onclick="showTab('report', event)">Отчёт</button>
         <button class="tab-btn" onclick="showTab('history', event)">История</button>
         <button class="tab-btn" onclick="showTab('warehouse', event)">Склад</button>
+        <button class="tab-btn" onclick="showTab('orders', event)">Заказы</button>
         <button class="tab-btn" style="border-color: var(--edit); color: var(--edit);" onclick="showTab('start', event)">Старт 27</button>
     </div>
 
@@ -148,6 +149,13 @@
             <strong>Бумага А6:</strong> <span id="whPaperDisplay">0</span> шт.
         </div>
         <div id="warehouseBdrDisplay" style="font-size: 16px; line-height: 1.5;"></div>
+    </div>
+
+    <!-- ВКЛАДКА: ЗАКАЗЫ -->
+    <div id="tab-orders" class="tab-content">
+        <h2>Прогноз заказов</h2>
+        <div class="info-box">Расчет на основе текущего остатка на складе и среднего недельного расхода.</div>
+        <div id="ordersList"></div>
     </div>
 
     <!-- ВКЛАДКА: СТАРТ 27 -->
@@ -292,6 +300,7 @@
             if (tabName === 'dashboard') renderDashboard();
             if (tabName === 'history') renderHistory();
             if (tabName === 'warehouse') renderWarehouseDisplay();
+            if (tabName === 'orders') renderOrders();
         }
 
         function initStudios() {
@@ -425,15 +434,8 @@
                 return;
             }
 
-            // Ищем, есть ли уже запись для этой студии/продукта
             let existingIdx = records.findIndex(r => r.studio === studio && r.product === typeName && r.isStart);
             
-            const end = (start + post); // В старте мы не знаем реализацию, считаем что осталось столько же (или 0, если продали все, но мы берем 0 реализацию для старта)
-            // На самом деле для старта мы просто фиксируем остаток на конец 1-й недели (на 04.01). 
-            // Но по твоей логике: "Остаток на 28.12" + "Поступления" - "Реализация" = "Остаток на 04.01".
-            // Так как реализации еще нет, остаток на 04.01 = start + post. 
-            // Вводить остаток на 04.01 мы будем уже в "Отчете".
-
             const startRecord = { 
                 startDate: '2026-12-28', endDate: '2027-01-04', studio, product: typeName, 
                 start: start, post: post, end: start + post, plan: 0, minStock: 0, factSales: 0, recommendation: 0, weeksLeft: 0, minus: 0,
@@ -448,7 +450,6 @@
 
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
             
-            // Обновляем склад
             if (product === 'БМ') warehouse.bm -= post;
             else if (product === 'Бумага А6') warehouse.paper -= post;
             else if (product === 'БДР') warehouse.bdr[document.getElementById('startBdrType').value] -= post;
@@ -492,10 +493,8 @@
             document.getElementById('plannedSales').value = Math.round(monthPlan / 4);
             document.getElementById('minStock').value = minStock;
 
-            // АВТОПОДСТАНОВКА ОСТАТКА НА НАЧАЛО
-            // Ищем самую свежую запись по этой студии и продукту
             let latestRecord = null;
-            let latestDate = new Date(0); // Начало времен
+            let latestDate = new Date(0);
 
             records.forEach(r => {
                 if (r.studio === studio && r.product === typeName) {
@@ -532,7 +531,6 @@
                 return;
             }
 
-            // СПИСЫВАЕМ СО СКЛАДА
             if (product === 'БМ') warehouse.bm -= post;
             else if (product === 'Бумага А6') warehouse.paper -= post;
             else if (product === 'БДР') warehouse.bdr[document.getElementById('reportBdrType').value] -= post;
@@ -545,7 +543,6 @@
             let weeksLeft = plan > 0 ? (end / plan).toFixed(1) : 0;
             let minus = end < minStock ? end - minStock : 0;
 
-            // Дата начала - это предыдущая дата конца
             const sd = new Date(endDate);
             sd.setDate(sd.getDate() - 7);
             const startDateStr = sd.toISOString().split('T')[0];
@@ -656,17 +653,16 @@
             let html = '';
             
             for (const studio in monthlyPlans) {
-                // Берем последнюю не-стартовую запись
                 const studioRecords = records.filter(r => r.studio === studio && !r.isStart);
                 const lastRecord = studioRecords.length > 0 ? studioRecords[0] : null;
                 
                 if (lastRecord) {
                     if (lastRecord.minus < 0) {
                         red++;
-                        html += `<div class="light-card red" style="margin-bottom:5px; text-align:left;"><strong>${studio}</strong><br><small>Уход в минус на ${Math.abs(lastRecord.minus)} шт.</small></div>`;
+                        html += `<div class="light-card red" style="margin-bottom:5px; text-align:left;"><strong>${studio} (${lastRecord.product})</strong><br><small>Уход в минус на ${Math.abs(lastRecord.minus)} шт.</small></div>`;
                     } else if (lastRecord.weeksLeft < 1.5 && lastRecord.weeksLeft > 0) {
                         yellow++;
-                        html += `<div class="light-card yellow" style="margin-bottom:5px; text-align:left;"><strong>${studio}</strong><br><small>Осталось на ${lastRecord.weeksLeft} нед.</small></div>`;
+                        html += `<div class="light-card yellow" style="margin-bottom:5px; text-align:left;"><strong>${studio} (${lastRecord.product})</strong><br><small>Осталось на ${lastRecord.weeksLeft} нед.</small></div>`;
                     } else {
                         green++;
                     }
@@ -676,6 +672,69 @@
             document.getElementById('countYellow').innerText = yellow;
             document.getElementById('countGreen').innerText = green;
             document.getElementById('dashboardList').innerHTML = html || '<p>Пока нет данных для анализа</p>';
+        }
+
+        // ОБНОВЛЕННАЯ ВКЛАДКА ЗАКАЗЫ (с учетом всех видов БДР)
+        function renderOrders() {
+            const div = document.getElementById('ordersList');
+            div.innerHTML = '';
+
+            let html = '<h3 style="margin-bottom:10px;">Состояние склада:</h3>';
+
+            // БМ
+            if (warehouse.bm > 0) {
+                let totalAvgBm = 0;
+                let countBm = 0;
+                for (const s in monthlyPlans) {
+                     if(monthlyPlans[s]["БМ"][0]) { totalAvgBm += monthlyPlans[s]["БМ"][0]; countBm++; }
+                }
+                let avgWeekBm = (totalAvgBm / countBm) / 4;
+                let weeksBm = avgWeekBm > 0 ? (warehouse.bm / avgWeekBm).toFixed(1) : 99;
+                
+                let status = weeksBm < 3 ? '<span class="danger">СРОЧНО ЗАКАЗАТЬ!</span>' : (weeksBm < 4 ? '<span class="warn">Пора заказывать</span>' : '<span class="success">Запас есть</span>');
+                html += `<div class="light-card" style="margin-bottom:5px; text-align:left;"><strong>БМ:</strong> ${warehouse.bm} шт.<br><small>Хватит на ${weeksBm} нед. (${status})</small></div>`;
+            } else {
+                html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>БМ:</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
+            }
+
+            // Бумага
+            if (warehouse.paper > 0) {
+                let totalAvgPaper = 0;
+                for (const s in monthlyPlans) {
+                    let totalTMC = monthlyPlans[s]["БМ"][0] || 0;
+                    for (const type in monthlyPlans[s]["БДР"]) totalTMC += monthlyPlans[s]["БДР"][type][0] || 0;
+                    totalAvgPaper += totalTMC * (paperRatios[s] || 12.0);
+                }
+                let avgWeekPaper = (totalAvgPaper / 4) || 1;
+                let weeksPaper = (warehouse.paper / avgWeekPaper).toFixed(1);
+                let status = weeksPaper < 3 ? '<span class="danger">СРОЧНО ЗАКАЗАТЬ!</span>' : (weeksPaper < 4 ? '<span class="warn">Пора заказывать</span>' : '<span class="success">Запас есть</span>');
+                html += `<div class="light-card" style="margin-bottom:5px; text-align:left;"><strong>Бумага А6:</strong> ${warehouse.paper} шт.<br><small>Хватит на ${weeksPaper} нед. (${status})</small></div>`;
+            } else {
+                html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>Бумага А6:</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
+            }
+
+            // БДР (по каждому виду)
+            for (const type in warehouse.bdr) {
+                if (warehouse.bdr[type] > 0) {
+                    let totalAvgBdr = 0;
+                    let countBdr = 0;
+                    for (const s in monthlyPlans) {
+                        if (monthlyPlans[s]["БДР"] && monthlyPlans[s]["БДР"][type]) {
+                            totalAvgBdr += monthlyPlans[s]["БДР"][type][0]; // Январь
+                            countBdr++;
+                        }
+                    }
+                    let avgWeekBdr = (totalAvgBdr / (countBdr || 1)) / 4;
+                    let weeksBdr = avgWeekBdr > 0 ? (warehouse.bdr[type] / avgWeekBdr).toFixed(1) : 99;
+
+                    let status = weeksBdr < 3 ? '<span class="danger">СРОЧНО ЗАКАЗАТЬ!</span>' : (weeksBdr < 4 ? '<span class="warn">Пора заказывать</span>' : '<span class="success">Запас есть</span>');
+                    html += `<div class="light-card" style="margin-bottom:5px; text-align:left;"><strong>БДР (${type}):</strong> ${warehouse.bdr[type]} шт.<br><small>Хватит на ${weeksBdr} нед. (${status})</small></div>`;
+                } else if (warehouse.bdr[type] === 0) {
+                     html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>БДР (${type}):</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
+                }
+            }
+
+            div.innerHTML = html;
         }
 
         // --- ЗАПУСК ---
