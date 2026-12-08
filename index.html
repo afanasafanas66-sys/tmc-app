@@ -3,115 +3,144 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (Реальные нормы + Логика)</title>
+    <title>Учёт ТМЦ (ERP Система)</title>
     <style>
-        :root { --bg: #1a1a2e; --card: #16213e; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; }
+        :root { --bg: #12121a; --card: #1e1e2d; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; --edit: #3498db; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
-        body { background: var(--bg); color: var(--text); padding: 15px; font-size: 16px; }
-        h1, h2 { font-size: 20px; margin-bottom: 15px; color: var(--accent); }
+        body { background: var(--bg); color: var(--text); padding: 10px; font-size: 15px; }
+        h1, h2 { font-size: 18px; margin-bottom: 15px; color: var(--accent); }
         .tabs { display: flex; gap: 5px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 5px; }
-        .tab-btn { padding: 8px 12px; background: var(--card); border: 1px solid var(--accent); color: var(--text); border-radius: 5px; font-size: 14px; white-space: nowrap; }
-        .tab-btn.active { background: var(--accent); color: var(--bg); font-weight: bold; }
+        .tab-btn { padding: 8px 12px; background: var(--card); border: 1px solid #333; color: var(--text); border-radius: 5px; font-size: 13px; white-space: nowrap; }
+        .tab-btn.active { background: var(--accent); color: var(--bg); font-weight: bold; border-color: var(--accent); }
         .tab-content { display: none; background: var(--card); padding: 15px; border-radius: 8px; }
         .tab-content.active { display: block; }
-        .form-group { margin-bottom: 12px; }
-        label { display: block; margin-bottom: 4px; font-size: 14px; color: #aaa; }
-        input, select { width: 100%; padding: 10px; background: #0f3460; border: 1px solid #333; color: var(--text); border-radius: 5px; font-size: 16px; }
-        button { width: 100%; padding: 12px; background: var(--accent); color: var(--bg); border: none; border-radius: 5px; font-size: 16px; font-weight: bold; margin-top: 10px; cursor: pointer; }
+        .form-group { margin-bottom: 10px; }
+        label { display: block; margin-bottom: 4px; font-size: 12px; color: #aaa; }
+        input, select { width: 100%; padding: 10px; background: #0f0f16; border: 1px solid #333; color: var(--text); border-radius: 5px; font-size: 15px; }
+        button { width: 100%; padding: 12px; background: var(--accent); color: var(--bg); border: none; border-radius: 5px; font-size: 15px; font-weight: bold; margin-top: 10px; cursor: pointer; }
+        .btn-small { width: auto; padding: 6px 10px; font-size: 12px; margin: 0; }
+        .btn-edit { background: var(--edit); }
+        .btn-del { background: var(--danger); }
         .table-wrap { overflow-x: auto; margin-top: 15px; }
         table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
-        th, td { padding: 6px 2px; border-bottom: 1px solid #0f3460; }
-        th { color: var(--accent); font-weight: normal; background: #0f3460; }
+        th, td { padding: 8px 4px; border-bottom: 1px solid #333; }
+        th { color: var(--accent); font-weight: normal; background: #0f0f16; }
         .danger { color: var(--danger); font-weight: bold; }
         .warn { color: var(--warn); font-weight: bold; }
+        .success { color: var(--accent); font-weight: bold; }
         .hidden { display: none; }
-        .delete-btn { background: var(--danger); padding: 2px 6px; font-size: 11px; margin: 0; width: auto; border-radius: 3px; }
+        
+        /* Светофор */
+        .traffic-light { display: flex; gap: 10px; margin-bottom: 15px; }
+        .light-card { flex: 1; padding: 10px; border-radius: 5px; text-align: center; background: #0f0f16; border: 1px solid #333; }
+        .light-card.red { border-color: var(--danger); color: var(--danger); }
+        .light-card.yellow { border-color: var(--warn); color: var(--warn); }
+        .light-card.green { border-color: var(--accent); color: var(--accent); }
+        .light-card h3 { font-size: 14px; margin-bottom: 5px; }
+        
+        /* Модальное окно */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: var(--card); padding: 20px; border-radius: 8px; width: 90%; max-width: 400px; }
+        .modal.active { display: flex; }
     </style>
 </head>
 <body>
 
-    <h1>📦 Учёт ТМЦ (Логика)</h1>
+    <h1>📦 ERP: Управление ТМЦ</h1>
 
     <div class="tabs">
-        <button class="tab-btn active" onclick="showTab('report', event)">Отчёт</button>
+        <button class="tab-btn active" onclick="showTab('dashboard', event)">Светофор</button>
+        <button class="tab-btn" onclick="showTab('report', event)">Отчёт</button>
         <button class="tab-btn" onclick="showTab('history', event)">История</button>
+        <button class="tab-btn" onclick="showTab('warehouse', event)">Склад</button>
+        <button class="tab-btn" onclick="showTab('orders', event)">Заказы</button>
     </div>
 
-    <div id="tab-report" class="tab-content active">
-        <h2>Внести данные</h2>
-        
+    <!-- ВКЛАДКА: СВЕТОФОР -->
+    <div id="tab-dashboard" class="tab-content active">
+        <h2>Статус студий (Неделя)</h2>
+        <div class="traffic-light">
+            <div class="light-card red" onclick="filterDashboard('red')">
+                <h3>🔴 Критично</h3>
+                <p id="countRed">0</p>
+            </div>
+            <div class="light-card yellow" onclick="filterDashboard('yellow')">
+                <h3>🟡 Внимание</h3>
+                <p id="countYellow">0</p>
+            </div>
+            <div class="light-card green" onclick="filterDashboard('green')">
+                <h3>🟢 В норме</h3>
+                <p id="countGreen">0</p>
+            </div>
+        </div>
+        <div id="dashboardList">
+            <!-- Список студий со статусами -->
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА: ОТЧЕТ -->
+    <div id="tab-report" class="tab-content">
+        <h2>Внести данные за неделю</h2>
         <div class="form-group">
             <label>Студия:</label>
             <select id="reportStudio" onchange="updateProductOptions(); updatePlan();"></select>
         </div>
-
         <div class="form-group">
             <label>Продукт:</label>
             <select id="reportProduct" onchange="toggleBdrType(); updatePlan();">
                 <option value="БМ">БМ</option>
                 <option value="БДР">БДР</option>
+                <option value="Бумага А6">Бумага А6</option>
             </select>
         </div>
-
         <div class="form-group hidden" id="bdrTypeGroup">
             <label>Вид БДР:</label>
             <select id="reportBdrType" onchange="updatePlan()"></select>
         </div>
-
         <div class="form-group">
-            <label>Дата начала (например, 23.11):</label>
+            <label>Дата начала:</label>
             <input type="date" id="reportDate" onchange="updateDates(); updatePlan();">
         </div>
-
         <div class="form-group">
-            <label>Дата конца (автоматически +7 дней):</label>
+            <label>Дата конца (+7 дней):</label>
             <input type="date" id="endDate" readonly style="opacity: 0.7;">
         </div>
-
         <div class="form-group">
-            <label>Остаток на начало недели:</label>
+            <label>Остаток на начало:</label>
             <input type="number" id="startBalance" placeholder="Например: 4500">
         </div>
-
         <div class="form-group">
-            <label>Поступление за неделю:</label>
+            <label>Поступление (Спишется со склада):</label>
             <input type="number" id="postuplenie" placeholder="Например: 1000">
         </div>
-
         <div class="form-group">
-            <label>Остаток на конец недели:</label>
+            <label>Остаток на конец:</label>
             <input type="number" id="endBalance" placeholder="Например: 3900">
         </div>
-
         <div class="form-group">
             <label>Неснижаемый остаток:</label>
             <input type="number" id="minStock" readonly style="opacity: 0.7;">
         </div>
-
         <div class="form-group">
             <label>План на неделю:</label>
             <input type="number" id="plannedSales" readonly style="opacity: 0.7;">
         </div>
-
-        <button onclick="addRecord()">Добавить и проанализировать</button>
+        <button onclick="addRecord()">Добавить и списать со склада</button>
     </div>
 
+    <!-- ВКЛАДКА: ИСТОРИЯ -->
     <div id="tab-history" class="tab-content">
-        <h2>История</h2>
+        <h2>История операций</h2>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
                         <th>Период</th>
-                        <th>Студия</th>
-                        <th>Нач.</th>
+                        <th>Студия / Товар</th>
                         <th>Пост.</th>
-                        <th>Кон.</th>
                         <th>Факт/План</th>
                         <th>Реком.</th>
-                        <th>Нед.</th>
-                        <th>Минус</th>
-                        <th>❌</th>
+                        <th>Действия</th>
                     </tr>
                 </thead>
                 <tbody id="historyBody"></tbody>
@@ -119,7 +148,56 @@
         </div>
     </div>
 
+    <!-- ВКЛАДКА: СКЛАД -->
+    <div id="tab-warehouse" class="tab-content">
+        <h2>Главный Склад</h2>
+        <p style="font-size:12px; color:#aaa; margin-bottom:10px;">Внесите стартовые остатки на 1 января, чтобы начать учёт.</p>
+        <div class="form-group">
+            <label>Остаток БМ:</label>
+            <input type="number" id="whBm" onchange="saveWarehouse()">
+        </div>
+        <div class="form-group">
+            <label>Остаток Бумаги А6:</label>
+            <input type="number" id="whPaper" onchange="saveWarehouse()">
+        </div>
+        <div id="warehouseBdrList">
+            <!-- Список видов БДР на складе -->
+        </div>
+
+        <h3 style="margin-top:20px; color:var(--accent);">Запас на 3 недели</h3>
+        <div id="warehouseStatus" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- ВКЛАДКА: ЗАКАЗЫ -->
+    <div id="tab-orders" class="tab-content">
+        <h2>Прогноз заказов</h2>
+        <div id="ordersList"></div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <h2>Редактировать запись</h2>
+            <input type="hidden" id="editId">
+            <div class="form-group">
+                <label>Поступление (шт):</label>
+                <input type="number" id="editPost">
+            </div>
+            <div class="form-group">
+                <label>Остаток на начало:</label>
+                <input type="number" id="editStart">
+            </div>
+            <div class="form-group">
+                <label>Остаток на конец:</label>
+                <input type="number" id="editEnd">
+            </div>
+            <button onclick="saveEdit()" style="background:var(--edit)">Сохранить изменения</button>
+            <button onclick="closeModal()" style="background:#555; margin-top:5px;">Отмена</button>
+        </div>
+    </div>
+
     <script>
+        // --- БАЗА ДАННЫХ ---
         const minStocks = {
             "Остров мечты": { "БМ": 3000, "БДР": { "Красные гор": 1000, "Красные верт": 500, "Синие гор": 1000, "Синие верт": 500 } },
             "Орион": { "БМ": 2000, "БДР": { "Горизонтальный": 2000 } },
@@ -143,7 +221,8 @@
             "Завидово": { "БМ": 1500, "БДР": { "Общий": 800 } },
             "ФБ Орион": { "БМ": 1500, "БДР": { "Общий": 800 } },
             "Океанариум-56": { "БМ": 750, "БДР": { "Общий": 600 } },
-            "ТУР": { "БМ": 600, "БДР": { "Общий": 300 } }
+            "ТУР": { "БМ": 600, "БДР": { "Общий": 300 } },
+            "Парк Горького": { "БМ": 0, "БДР": { "Общий": 0 } }
         };
 
         const monthlyPlans = {
@@ -169,19 +248,33 @@
             "Тополя": { "БМ": [0, 0, 0, 0, 2720, 3360, 4800, 4320, 640, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 340, 420, 600, 540, 80, 0, 0, 0] } },
             "Ловко": { "БМ": [368, 257, 294, 257, 257, 478, 441, 478, 243, 265, 338, 244], "БДР": { "Общий": [133, 93, 107, 93, 93, 173, 160, 173, 88, 96, 123, 88] } },
             "Жуки": { "БМ": [665, 631, 735, 605, 605, 864, 735, 691, 432, 648, 648, 735], "БДР": { "Общий": [171, 162, 189, 156, 156, 222, 189, 178, 111, 167, 167, 189] } },
-            "Немо": { "БМ": [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500], "БДР": { "Общий": [800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800] } }
+            "Немо": { "БМ": [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500], "БДР": { "Общий": [800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800] } },
+            "Парк Горького": { "БМ": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
         };
 
-        let records = JSON.parse(localStorage.getItem('tmcRecordsLogic')) || [];
+        const paperRatios = {
+            "Остров мечты": 14.5, "Орион": 13.2, "МКД": 12.4, "Атом": 14.8, "СМП": 11.5, "Е.гоу картинг": 10.2, "Лимпопо-96": 13.1, "Лимпопо-56": 12.8, "Жуки": 14.1, "Берег": 12.5, "Н2О": 11.9, "Океанариум-36": 13.8, "Лемар": 12.0, "Тополя": 10.5, "Немо": 11.2, "Сказка": 12.0, "ФБ Орион": 12.0, "Завидово": 12.0, "Океанариум-56": 12.0, "ТУР": 12.0, "Ловко": 12.0, "Планета": 12.0, "Робостанция": 12.0, "Парк Горького": 12.0
+        };
 
+        // Глобальные переменные
+        let records = JSON.parse(localStorage.getItem('tmcERP_records')) || [];
+        let warehouse = JSON.parse(localStorage.getItem('tmcERP_warehouse')) || { bm: 0, paper: 0, bdr: {} };
+        let editingIndex = -1;
+
+        // --- ЛОГИКА ОТОБРАЖЕНИЯ ВКЛАДОК ---
         function showTab(tabName, event) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             document.getElementById('tab-' + tabName).classList.add('active');
             if (event && event.target) event.target.classList.add('active');
+            
+            if (tabName === 'dashboard') renderDashboard();
             if (tabName === 'history') renderHistory();
+            if (tabName === 'warehouse') renderWarehouse();
+            if (tabName === 'orders') renderOrders();
         }
 
+        // --- ИНИЦИАЛИЗАЦИЯ ---
         function initStudios() {
             const select = document.getElementById('reportStudio');
             select.innerHTML = '';
@@ -197,15 +290,13 @@
             const studio = document.getElementById('reportStudio').value;
             const bdrSelect = document.getElementById('reportBdrType');
             bdrSelect.innerHTML = '';
-            
             if (monthlyPlans[studio] && monthlyPlans[studio]["БДР"]) {
-                const types = Object.keys(monthlyPlans[studio]["БДР"]);
-                types.forEach(type => {
+                for (const type in monthlyPlans[studio]["БДР"]) {
                     const option = document.createElement('option');
                     option.value = type;
                     option.textContent = type;
                     bdrSelect.appendChild(option);
-                });
+                }
             }
         }
 
@@ -232,37 +323,40 @@
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
             const dateStr = document.getElementById('reportDate').value;
-            
             if (!dateStr || !studio) return;
+            
             const date = new Date(dateStr);
             const monthIndex = date.getMonth();
-            
-            let monthPlan = 0;
-            let minStock = 0;
+            let monthPlan = 0, minStock = 0;
 
             if (product === 'БМ') {
                 monthPlan = monthlyPlans[studio]["БМ"][monthIndex];
                 minStock = minStocks[studio]["БМ"];
-            } else {
+            } else if (product === 'БДР') {
                 const bdrType = document.getElementById('reportBdrType').value;
                 if (monthlyPlans[studio]["БДР"][bdrType]) {
                     monthPlan = monthlyPlans[studio]["БДР"][bdrType][monthIndex];
                     minStock = minStocks[studio]["БДР"][bdrType];
                 }
+            } else {
+                let totalTMC = monthlyPlans[studio]["БМ"][monthIndex] || 0;
+                for (const type in monthlyPlans[studio]["БДР"]) {
+                    totalTMC += monthlyPlans[studio]["БДР"][type][monthIndex] || 0;
+                }
+                monthPlan = Math.round(totalTMC * (paperRatios[studio] || 12.0));
+                minStock = 0; 
             }
 
             document.getElementById('plannedSales').value = Math.round(monthPlan / 4);
             document.getElementById('minStock').value = minStock;
         }
 
+        // --- РАБОТА С ДАННЫМИ ---
         function addRecord() {
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
             let typeName = product;
-            
-            if (product === 'БДР') {
-                typeName += ` (${document.getElementById('reportBdrType').value})`;
-            }
+            if (product === 'БДР') typeName += ` (${document.getElementById('reportBdrType').value})`;
 
             const startDate = document.getElementById('reportDate').value;
             const endDate = document.getElementById('endDate').value;
@@ -277,9 +371,18 @@
                 return;
             }
 
-            // Факт реализации: Остаток на начало + Поступление - Остаток на конец
-            const factSales = (start + post) - end;
+            // СПИСЫВАЕМ СО СКЛАДА
+            if (product === 'БМ') {
+                warehouse.bm -= post;
+            } else if (product === 'Бумага А6') {
+                warehouse.paper -= post;
+            } else if (product === 'БДР') {
+                const type = document.getElementById('reportBdrType').value;
+                warehouse.bdr[type] = (warehouse.bdr[type] || 0) - post;
+            }
+            saveWarehouseData();
 
+            const factSales = (start + post) - end;
             let recommendation = (minStock + plan) - end;
             if (recommendation < 0) recommendation = 0;
             if (recommendation > 0) recommendation = Math.ceil(recommendation / 100) * 100;
@@ -291,65 +394,194 @@
                 start, post, end, plan, minStock, factSales, recommendation, weeksLeft, minus 
             });
             
-            localStorage.setItem('tmcRecordsLogic', JSON.stringify(records));
+            localStorage.setItem('tmcERP_records', JSON.stringify(records));
             
+            // Очистка
             document.getElementById('startBalance').value = '';
             document.getElementById('postuplenie').value = '';
             document.getElementById('endBalance').value = '';
 
-            document.getElementById('tab-report').classList.remove('active');
-            document.getElementById('tab-history').classList.add('active');
-            document.querySelectorAll('.tab-btn')[0].classList.remove('active');
-            document.querySelectorAll('.tab-btn')[1].classList.add('active');
-
-            renderHistory();
+            showTab('history', {target: document.querySelectorAll('.tab-btn')[2]});
         }
 
         function deleteRecord(index) {
-            if(confirm("Удалить эту запись?")) {
+            if(confirm("Удалить запись и вернуть товар на склад?")) {
+                const r = records[index];
+                // ВОЗВРАЩАЕМ НА СКЛАД
+                if (r.product.includes('БМ')) warehouse.bm += r.post;
+                else if (r.product.includes('Бумага')) warehouse.paper += r.post;
+                else if (r.product.includes('БДР')) {
+                    const type = r.product.match(/\((.*?)\)/)[1];
+                    warehouse.bdr[type] = (warehouse.bdr[type] || 0) + r.post;
+                }
+                saveWarehouseData();
+
                 records.splice(index, 1);
-                localStorage.setItem('tmcRecordsLogic', JSON.stringify(records));
+                localStorage.setItem('tmcERP_records', JSON.stringify(records));
                 renderHistory();
             }
         }
 
+        function openEdit(index) {
+            editingIndex = index;
+            const r = records[index];
+            document.getElementById('editPost').value = r.post;
+            document.getElementById('editStart').value = r.start;
+            document.getElementById('editEnd').value = r.end;
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('editModal').classList.remove('active');
+            editingIndex = -1;
+        }
+
+        function saveEdit() {
+            const r = records[editingIndex];
+            const newPost = parseFloat(document.getElementById('editPost').value) || 0;
+            const newStart = parseFloat(document.getElementById('editStart').value) || 0;
+            const newEnd = parseFloat(document.getElementById('editEnd').value) || 0;
+
+            // Корректируем склад: разница между старым и новым поступлением
+            const diff = newPost - r.post;
+            if (r.product.includes('БМ')) warehouse.bm -= diff;
+            else if (r.product.includes('Бумага')) warehouse.paper -= diff;
+            else if (r.product.includes('БДР')) {
+                const type = r.product.match(/\((.*?)\)/)[1];
+                warehouse.bdr[type] = (warehouse.bdr[type] || 0) - diff;
+            }
+            saveWarehouseData();
+
+            // Обновляем данные
+            r.post = newPost;
+            r.start = newStart;
+            r.end = newEnd;
+            r.factSales = (newStart + newPost) - newEnd;
+            
+            let rec = (r.minStock + r.plan) - newEnd;
+            if (rec < 0) rec = 0;
+            if (rec > 0) rec = Math.ceil(rec / 100) * 100;
+            r.recommendation = rec;
+            r.weeksLeft = r.plan > 0 ? (newEnd / r.plan).toFixed(1) : 0;
+            r.minus = newEnd < r.minStock ? newEnd - r.minStock : 0;
+
+            localStorage.setItem('tmcERP_records', JSON.stringify(records));
+            closeModal();
+            renderHistory();
+        }
+
+        // --- ОТРИСОВКА ---
         function renderHistory() {
             const tbody = document.getElementById('historyBody');
             tbody.innerHTML = '';
-            if (records.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10">Нет записей</td></tr>';
-                return;
-            }
-
             records.sort((a, b) => new Date(b.startDate) - new Date(a.startDate)).forEach((r, index) => {
                 const sd = new Date(r.startDate);
                 const ed = new Date(r.endDate);
-                const dateRange = `${sd.getDate().toString().padStart(2, '0')}.${(sd.getMonth()+1).toString().padStart(2, '0')} - ${ed.getDate().toString().padStart(2, '0')}.${(ed.getMonth()+1).toString().padStart(2, '0')}`;
+                const dateRange = `${sd.getDate()}.${(sd.getMonth()+1)} - ${ed.getDate()}.${(ed.getMonth()+1)}`;
                 const minusClass = r.minus < 0 ? 'danger' : '';
+                const diff = r.factSales - r.plan;
+                const diffColor = diff >= 0 ? 'success' : 'danger';
 
                 tbody.innerHTML += `
                     <tr>
                         <td>${dateRange}</td>
                         <td>${r.studio}<br><small>${r.product}</small></td>
-                        <td>${r.start}</td>
                         <td>${r.post}</td>
-                        <td>${r.end}</td>
-                        <td>${r.factSales} <br><small>(${r.plan})</small></td>
+                        <td>${r.factSales} <br><small class="${diffColor}">(${r.plan})</small></td>
                         <td class="warn">${r.recommendation > 0 ? r.recommendation : '—'}</td>
-                        <td>${r.weeksLeft}</td>
-                        <td class="${minusClass}">${r.minus < 0 ? r.minus : '—'}</td>
-                        <td><button class="delete-btn" onclick="deleteRecord(${index})">X</button></td>
+                        <td>
+                            <button class="btn-small btn-edit" onclick="openEdit(${index})">✏️</button>
+                            <button class="btn-small btn-del" onclick="deleteRecord(${index})">🗑️</button>
+                        </td>
                     </tr>
                 `;
             });
         }
 
+        function saveWarehouseData() {
+            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
+        }
+
+        function renderWarehouse() {
+            document.getElementById('whBm').value = warehouse.bm;
+            document.getElementById('whPaper').value = warehouse.paper;
+            
+            const bdrList = document.getElementById('warehouseBdrList');
+            bdrList.innerHTML = '';
+            const allTypes = new Set();
+            for (const s in minStocks) {
+                if (minStocks[s]["БДР"]) {
+                    for (const t in minStocks[s]["БДР"]) allTypes.add(t);
+                }
+            }
+            allTypes.forEach(type => {
+                bdrList.innerHTML += `
+                    <div class="form-group">
+                        <label>Остаток БДР (${type}):</label>
+                        <input type="number" value="${warehouse.bdr[type] || 0}" onchange="updateBdrWh('${type}', this.value)">
+                    </div>
+                `;
+            });
+            
+            // Считаем статус запаса
+            const statusDiv = document.getElementById('warehouseStatus');
+            statusDiv.innerHTML = `<p>БМ: ${warehouse.bm} шт. <br> Бумага: ${warehouse.paper} шт.</p>`;
+        }
+
+        function updateBdrWh(type, val) {
+            warehouse.bdr[type] = parseFloat(val) || 0;
+            saveWarehouseData();
+        }
+
+        function renderDashboard() {
+            let red = 0, yellow = 0, green = 0;
+            let html = '';
+            
+            // Просто анализируем последние записи по каждой студии
+            for (const studio in monthlyPlans) {
+                const lastRecord = records.find(r => r.studio === studio); // Берем первую (самую новую)
+                if (lastRecord) {
+                    if (lastRecord.minus < 0) {
+                        red++;
+                        html += `<div class="light-card red" style="margin-bottom:5px; text-align:left;">
+                                    <strong>${studio}</strong><br><small>Уход в минус на ${Math.abs(lastRecord.minus)} шт.</small>
+                                 </div>`;
+                    } else if (lastRecord.weeksLeft < 1.5 && lastRecord.weeksLeft > 0) {
+                        yellow++;
+                        html += `<div class="light-card yellow" style="margin-bottom:5px; text-align:left;">
+                                    <strong>${studio}</strong><br><small>Осталось на ${lastRecord.weeksLeft} нед.</small>
+                                 </div>`;
+                    } else {
+                        green++;
+                    }
+                }
+            }
+            document.getElementById('countRed').innerText = red;
+            document.getElementById('countYellow').innerText = yellow;
+            document.getElementById('countGreen').innerText = green;
+            document.getElementById('dashboardList').innerHTML = html || '<p>Пока нет данных для анализа</p>';
+        }
+
+        function renderOrders() {
+            const div = document.getElementById('ordersList');
+            div.innerHTML = '<h3>Состояние склада:</h3>';
+            
+            let html = '';
+            if (warehouse.bm > 0) {
+                let weeks = (warehouse.bm / 10000).toFixed(1); // Грубый расчет
+                html += `<p>БМ: хватит на ${weeks} недель.</p>`;
+            }
+            
+            div.innerHTML += html;
+            div.innerHTML += '<p style="color:#aaa; font-size:12px; margin-top:20px;">(Детальный расчет появится, когда будет накоплена история реализаций по всем студиям)</p>';
+        }
+
+        // --- ЗАПУСК ---
         initStudios();
         document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
         updateDates();
         updateProductOptions();
         updatePlan();
-        renderHistory();
     </script>
 </body>
 </html>
