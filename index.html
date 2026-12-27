@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (ERP v5.0)</title>
+    <title>Учёт ТМЦ (ERP v5.1)</title>
     <style>
         :root { --bg: #12121a; --card: #1e1e2d; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; --edit: #3498db; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -29,25 +29,22 @@
         .warn { color: var(--warn); font-weight: bold; }
         .success { color: var(--accent); font-weight: bold; }
         .hidden { display: none; }
-        
         .traffic-light { display: flex; gap: 10px; margin-bottom: 15px; }
         .light-card { flex: 1; padding: 10px; border-radius: 5px; text-align: center; background: #0f0f16; border: 1px solid #333; }
         .light-card.red { border-color: var(--danger); color: var(--danger); }
         .light-card.yellow { border-color: var(--warn); color: var(--warn); }
         .light-card.green { border-color: var(--accent); color: var(--accent); }
         .light-card h3 { font-size: 14px; margin-bottom: 5px; }
-        
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; z-index: 100; }
         .modal-content { background: var(--card); padding: 20px; border-radius: 8px; width: 90%; max-width: 400px; }
         .modal.active { display: flex; }
-        
         .info-box { background: #1e1e2d; border-left: 4px solid var(--accent); padding: 10px; margin-bottom: 15px; font-size: 12px; }
         .warehouse-info { font-size: 18px; margin-bottom: 10px; color: var(--text); }
     </style>
 </head>
 <body>
 
-    <h1>📦 ERP: Управление ТМЦ</h1>
+    <h1>📦 ERP: Управление ТМЦ (v5.1)</h1>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('dashboard', event)">Светофор</button>
@@ -58,7 +55,7 @@
         <button class="tab-btn" style="border-color: var(--edit); color: var(--edit);" onclick="showTab('start', event)">Старт 27</button>
     </div>
 
-    <!-- ВКЛАДКА: СВЕТОФОР -->
+    <!-- СВЕТОФОР -->
     <div id="tab-dashboard" class="tab-content active">
         <h2>Статус студий</h2>
         <div class="traffic-light">
@@ -69,18 +66,18 @@
         <div id="dashboardList"></div>
     </div>
 
-    <!-- ВКЛАДКА: ОТЧЕТ -->
+    <!-- ОТЧЁТ -->
     <div id="tab-report" class="tab-content">
         <h2>Внести данные за неделю</h2>
         <div class="info-box">"Остаток на начало" подтягивается автоматически из прошлой недели.</div>
         
         <div class="form-group">
             <label>Студия:</label>
-            <select id="reportStudio" onchange="updateProductOptions(); updatePlan();"></select>
+            <select id="reportStudio" onchange="updateProductOptions(); updatePlan(); renderBdrAccum();"></select>
         </div>
         <div class="form-group">
             <label>Продукт:</label>
-            <select id="reportProduct" onchange="toggleBdrType(); updatePlan();">
+            <select id="reportProduct" onchange="toggleBdrType(); updatePlan(); toggleBdrAccum();">
                 <option value="БМ">БМ</option>
                 <option value="БДР">БДР</option>
                 <option value="Бумага А6">Бумага А6</option>
@@ -90,11 +87,18 @@
             <label>Вид БДР:</label>
             <select id="reportBdrType" onchange="updatePlan()"></select>
         </div>
+        <div id="bdrAccum" class="hidden">
+            <div class="info-box">Введи по каждому виду — сумма копится. Сравнение с прогнозом — по общей сумме.</div>
+            <div id="bdrAccumList"></div>
+            <div class="form-group">
+                <label>Сумма по видам (авто):</label>
+                <input type="number" id="bdrAccumSum" readonly style="opacity: 0.7;">
+            </div>
+        </div>
         <div class="form-group">
             <label>Дата конца недели:</label>
             <input type="date" id="reportDate" onchange="updatePlan()">
         </div>
-        
         <div class="form-group">
             <label>Остаток на начало (авто):</label>
             <input type="number" id="startBalance" readonly style="opacity: 0.7; background: #000;">
@@ -118,32 +122,23 @@
         <button onclick="addRecord()">Добавить и списать со склада</button>
     </div>
 
-    <!-- ВКЛАДКА: ИСТОРИЯ -->
+    <!-- ИСТОРИЯ -->
     <div id="tab-history" class="tab-content">
         <h2>История операций</h2>
         <div class="table-wrap">
             <table>
                 <thead>
-                    <tr>
-                        <th>Период</th>
-                        <th>Студия / Товар</th>
-                        <th>Нач.</th>
-                        <th>Пост.</th>
-                        <th>Кон.</th>
-                        <th>Факт</th>
-                        <th>Действия</th>
-                    </tr>
+                    <tr><th>Период</th><th>Студия / Товар</th><th>Нач.</th><th>Пост.</th><th>Кон.</th><th>Факт</th><th>Действия</th></tr>
                 </thead>
                 <tbody id="historyBody"></tbody>
             </table>
         </div>
     </div>
 
-    <!-- ВКЛАДКА: СКЛАД -->
+    <!-- СКЛАД -->
     <div id="tab-warehouse" class="tab-content">
         <h2>Текущий остаток склада</h2>
         <div class="info-box">Данные только для просмотра. Изменить остатки можно во вкладке "Старт 27".</div>
-        
         <div class="warehouse-info">
             <strong>БМ:</strong> <span id="whBmDisplay">0</span> шт.<br><br>
             <strong>Бумага А6:</strong> <span id="whPaperDisplay">0</span> шт.
@@ -151,18 +146,17 @@
         <div id="warehouseBdrDisplay" style="font-size: 16px; line-height: 1.5;"></div>
     </div>
 
-    <!-- ВКЛАДКА: ЗАКАЗЫ -->
+    <!-- ЗАКАЗЫ -->
     <div id="tab-orders" class="tab-content">
         <h2>Прогноз заказов</h2>
         <div class="info-box">Расчет на основе текущего остатка на складе и среднего недельного расхода.</div>
         <div id="ordersList"></div>
     </div>
 
-    <!-- ВКЛАДКА: СТАРТ 27 -->
+    <!-- СТАРТ 27 -->
     <div id="tab-start" class="tab-content">
         <h2>Точка отсчета (28.12.2026)</h2>
         <div class="info-box">Внесите сюда стартовые данные для студий и для главного склада.</div>
-        
         <div class="form-group">
             <label>Что фиксируем?</label>
             <select id="startType" onchange="toggleStartType()">
@@ -170,54 +164,29 @@
                 <option value="warehouse">Главный склад</option>
             </select>
         </div>
-
-        <!-- Блок для склада -->
         <div id="startWarehouseBlock" class="hidden">
-            <div class="form-group">
-                <label>Стартовый остаток БМ:</label>
-                <input type="number" id="startWhBm" placeholder="Например: 50000">
-            </div>
-            <div class="form-group">
-                <label>Стартовый остаток Бумаги А6:</label>
-                <input type="number" id="startWhPaper" placeholder="Например: 100000">
-            </div>
+            <div class="form-group"><label>Стартовый остаток БМ:</label><input type="number" id="startWhBm" placeholder="Например: 50000"></div>
+            <div class="form-group"><label>Стартовый остаток Бумаги А6:</label><input type="number" id="startWhPaper" placeholder="Например: 100000"></div>
             <div id="startWhBdrList"></div>
             <button onclick="saveStartWarehouse()">Зафиксировать склад</button>
         </div>
-
-        <!-- Блок для студии -->
         <div id="startStudioBlock">
-            <div class="form-group">
-                <label>Студия:</label>
-                <select id="startStudio" onchange="updateStartProductOptions()"></select>
-            </div>
-            <div class="form-group">
-                <label>Продукт:</label>
+            <div class="form-group"><label>Студия:</label><select id="startStudio" onchange="updateStartProductOptions()"></select></div>
+            <div class="form-group"><label>Продукт:</label>
                 <select id="startProduct" onchange="toggleStartBdrType()">
                     <option value="БМ">БМ</option>
                     <option value="БДР">БДР</option>
                     <option value="Бумага А6">Бумага А6</option>
                 </select>
             </div>
-            <div class="form-group hidden" id="startBdrTypeGroup">
-                <label>Вид БДР:</label>
-                <select id="startBdrType"></select>
-            </div>
-            
-            <div class="form-group">
-                <label>Остаток на 28.12.2026:</label>
-                <input type="number" id="startBalanceInput" placeholder="Например: 4500">
-            </div>
-            <div class="form-group">
-                <label>Поступления с 28.12 по 04.01:</label>
-                <input type="number" id="startPostInput" placeholder="Например: 1000">
-            </div>
-            
+            <div class="form-group hidden" id="startBdrTypeGroup"><label>Вид БДР:</label><select id="startBdrType"></select></div>
+            <div class="form-group"><label>Остаток на 28.12.2026:</label><input type="number" id="startBalanceInput" placeholder="Например: 4500"></div>
+            <div class="form-group"><label>Поступления с 28.12 по 04.01:</label><input type="number" id="startPostInput" placeholder="Например: 1000"></div>
             <button onclick="addStartRecord()">Зафиксировать старт студии</button>
         </div>
     </div>
 
-    <!-- МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ -->
+    <!-- МОДАЛЬНОЕ ОКНО -->
     <div id="editModal" class="modal">
         <div class="modal-content">
             <h2>Редактировать</h2>
@@ -230,59 +199,60 @@
     </div>
 
     <script>
-        // --- БАЗА ДАННЫХ ---
+        // --- НЕСНИЖАЕМЫЙ ОСТАТОК (с видами БДР) ---
         const minStocks = {
             "Остров мечты": { "БМ": 3000, "БДР": { "Красные гор": 1000, "Красные верт": 500, "Синие гор": 1000, "Синие верт": 500 } },
-            "Орион": { "БМ": 2000, "БДР": { "Горизонтальный": 2000 } },
-            "Робостанция": { "БМ": 500, "БДР": { "Общий": 500 } },
-            "МКД": { "БМ": 1750, "БДР": { "Общий": 1600 } },
-            "Атом": { "БМ": 1000, "БДР": { "Общий": 1000 } },
-            "СМП": { "БМ": 750, "БДР": { "Общий": 600 } },
-            "Е.гоу картинг": { "БМ": 600, "БДР": { "Общий": 200 } },
-            "Лимпопо-96": { "БМ": 1750, "БДР": { "Общий": 800 } },
-            "Лимпопо-56": { "БМ": 1000, "БДР": { "Общий": 500 } },
-            "Жуки": { "БМ": 1000, "БДР": { "Общий": 300 } },
-            "Ловко": { "БМ": 750, "БДР": { "Общий": 300 } },
-            "Планета": { "БМ": 1000, "БДР": { "Общий": 500 } },
-            "Берег": { "БМ": 1500, "БДР": { "Общий": 800 } },
-            "Н2О": { "БМ": 1500, "БДР": { "Общий": 800 } },
-            "Океанариум-36": { "БМ": 1000, "БДР": { "Общий": 1500 } },
-            "Лемар": { "БМ": 900, "БДР": { "Общий": 500 } },
-            "Тополя": { "БМ": 900, "БДР": { "Общий": 500 } },
-            "Немо": { "БМ": 1500, "БДР": { "Общий": 800 } },
-            "Сказка": { "БМ": 1500, "БДР": { "Общий": 800 } },
-            "Завидово": { "БМ": 1500, "БДР": { "Общий": 800 } },
-            "ФБ Орион": { "БМ": 1500, "БДР": { "Общий": 800 } },
-            "Океанариум-56": { "БМ": 750, "БДР": { "Общий": 600 } },
-            "ТУР": { "БМ": 600, "БДР": { "Общий": 300 } },
-            "Парк Горького": { "БМ": 0, "БДР": { "Общий": 0 } }
+            "Орион": { "БМ": 2000, "БДР": { "Горизонтальный голубой": 2000, "Горизонтальный серый": 2000, "Горизонтальный фиолетовый": 2000, "Вертикальный серый": 2000 } },
+            "Робостанция": { "БМ": 500, "БДР": { "Робо": 500 } },
+            "МКД": { "БМ": 1750, "БДР": { "Светлое": 800, "Тёмное": 800 } },
+            "Атом": { "БМ": 1000, "БДР": { "Атом": 1000 } },
+            "СМП": { "БМ": 750, "БДР": { "Ну погоди": 200, "Чебурашка": 200, "Телевизор": 200 } },
+            "Е.гоу картинг": { "БМ": 600, "БДР": { "E-go karting": 200 } },
+            "Лимпопо-96": { "БМ": 1750, "БДР": { "Пляж": 800 } },
+            "Лимпопо-56": { "БМ": 1000, "БДР": { "Пляж": 500 } },
+            "Жуки": { "БМ": 1000, "БДР": { "Жуки": 300 } },
+            "Ловко": { "БМ": 750, "БДР": { "Ловко": 300 } },
+            "Планета": { "БМ": 1000, "БДР": { "Пляж": 500 } },
+            "Берег": { "БМ": 1500, "БДР": { "Пляж": 800 } },
+            "Н2О": { "БМ": 1500, "БДР": { "Пляж": 800 } },
+            "Океанариум-36": { "БМ": 1000, "БДР": { "Медуза": 1500, "Иллюминатор": 1500 } },
+            "Лемар": { "БМ": 900, "БДР": { "Лемар": 500 } },
+            "Тополя": { "БМ": 900, "БДР": { "Тополя": 500 } },
+            "Немо": { "БМ": 1500, "БДР": { "Пляж": 800 } },
+            "Сказка": { "БМ": 1500, "БДР": { "Сказка горизонтальная": 500, "Сказка вертикальная": 100, "Альпаки": 100 } },
+            "Завидово": { "БМ": 1500, "БДР": { "Завидово": 800 } },
+            "ФБ Орион": { "БМ": 1500, "БДР": { "ФБ Орион": 800 } },
+            "Океанариум-56": { "БМ": 750, "БДР": { "Океанариум_56": 600 } },
+            "ТУР": { "БМ": 600, "БДР": { "Аттракционы": 300 } },
+            "Парк Горького": { "БМ": 0, "БДР": { "Парк Горького": 0 } }
         };
 
+        // --- ПРОГНОЗ (общий, с видами БДР) ---
         const monthlyPlans = {
             "Остров мечты": { "БМ": [7726, 4976, 5893, 6548, 6024, 7333, 8643, 8643, 5238, 5238, 4976, 4976], "БДР": { "Красные гор": [6494, 4183, 4953, 5504, 5063, 6164, 7265, 7265, 4403, 4403, 4183, 4183], "Красные верт": [1225, 789, 935, 1038, 955, 1163, 1371, 1371, 831, 831, 789, 789], "Синие гор": [3676, 2368, 2804, 3115, 2866, 3489, 4112, 4112, 2492, 2492, 2368, 2368], "Синие верт": [858, 552, 654, 727, 669, 814, 960, 960, 582, 582, 552, 552] } },
-            "Орион": { "БМ": [4370, 1835, 2840, 2666, 5681, 7429, 8739, 8303, 3933, 3583, 3059, 2971], "БДР": { "Горизонтальный": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283] } },
-            "МКД": { "БМ": [2418, 835, 1539, 1319, 1627, 2418, 3737, 3166, 1407, 616, 967, 1407], "БДР": { "Общий": [1809, 625, 1151, 987, 1217, 1809, 2795, 2368, 1052, 460, 723, 1052] } },
-            "Робостанция": { "БМ": [1015, 525, 560, 630, 875, 1120, 1120, 1155, 665, 735, 630, 665], "БДР": { "Общий": [1121, 580, 619, 696, 967, 1237, 1237, 1276, 735, 812, 696, 735] } },
-            "Атом": { "БМ": [1108, 819, 1253, 1397, 1253, 1436, 1590, 1301, 819, 867, 675, 626], "БДР": { "Общий": [813, 601, 919, 1025, 919, 1053, 1166, 954, 601, 636, 495, 459] } },
-            "СМП": { "БМ": [967, 532, 580, 532, 580, 822, 1063, 1063, 532, 532, 483, 532], "БДР": { "Общий": [553, 304, 332, 304, 332, 470, 608, 608, 304, 304, 276, 304] } },
-            "Е.гоу картинг": { "БМ": [272, 217, 245, 245, 272, 245, 272, 272, 245, 245, 245, 272], "БДР": { "Общий": [475, 380, 427, 427, 475, 427, 475, 475, 427, 427, 427, 475] } },
-            "Завидово": { "БМ": [1100, 733, 697, 660, 880, 990, 1393, 1467, 733, 697, 587, 587], "БДР": { "Общий": [1037, 691, 657, 622, 830, 933, 1314, 1383, 691, 657, 553, 553] } },
-            "Сказка": { "БМ": [0, 0, 0, 0, 2609, 5739, 6783, 6783, 3130, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 1235, 2716, 3210, 3210, 1481, 0, 0, 0] } },
-            "ФБ Орион": { "БМ": [0, 0, 0, 0, 1471, 2731, 2941, 3151, 1050, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 1224, 2273, 2448, 2622, 874, 0, 0, 0] } },
-            "Лимпопо-96": { "БМ": [1549, 1192, 1669, 1430, 1371, 2265, 2861, 2801, 715, 1371, 1243, 1052], "БДР": { "Общий": [826, 636, 890, 763, 731, 1208, 1526, 1494, 381, 731, 663, 561] } },
-            "Лимпопо-56": { "БМ": [961, 666, 666, 666, 740, 1183, 1775, 1627, 370, 814, 814, 665], "БДР": { "Общий": [283, 196, 196, 196, 218, 349, 523, 480, 109, 240, 240, 196] } },
-            "Планета": { "БМ": [767, 460, 613, 153, 562, 971, 1278, 1176, 511, 613, 511, 358], "БДР": { "Общий": [596, 357, 476, 119, 437, 754, 993, 913, 397, 476, 397, 278] } },
-            "Берег": { "БМ": [1479, 1093, 1286, 1157, 1093, 2314, 3150, 2957, 1157, 1221, 1029, 900], "БДР": { "Общий": [778, 575, 676, 609, 575, 1218, 1657, 1556, 609, 643, 541, 474] } },
-            "Н2О": { "БМ": [2585, 1657, 1790, 1657, 1922, 2585, 3318, 2983, 1657, 1657, 2082, 1668], "БДР": { "Общий": [1118, 717, 774, 717, 831, 1118, 1435, 1290, 717, 717, 900, 721] } },
-            "Океанариум-36": { "БМ": [1400, 1150, 1450, 1100, 1550, 1850, 2150, 2250, 1450, 1450, 1400, 1000], "БДР": { "Общий": [1120, 920, 1160, 880, 1240, 1480, 1720, 1800, 1160, 1160, 1120, 800] } },
-            "Океанариум-56": { "БМ": [1063, 802, 940, 802, 894, 1008, 1100, 1123, 974, 985, 917, 1077], "БДР": { "Общий": [2720, 2053, 2405, 2053, 2288, 2581, 2816, 2875, 2493, 2523, 2347, 2757] } },
-            "ТУР": { "БМ": [857, 571, 643, 607, 714, 857, 1071, 1071, 571, 643, 571, 429], "БДР": { "Общий": [358, 239, 269, 254, 299, 358, 448, 448, 239, 269, 239, 179] } },
-            "Лемар": { "БМ": [0, 0, 265, 371, 741, 900, 900, 1006, 450, 450, 0, 0], "БДР": { "Общий": [0, 0, 183, 257, 513, 623, 623, 697, 312, 312, 0, 0] } },
-            "Тополя": { "БМ": [0, 0, 0, 0, 2720, 3360, 4800, 4320, 640, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 340, 420, 600, 540, 80, 0, 0, 0] } },
-            "Ловко": { "БМ": [368, 257, 294, 257, 257, 478, 441, 478, 243, 265, 338, 244], "БДР": { "Общий": [133, 93, 107, 93, 93, 173, 160, 173, 88, 96, 123, 88] } },
-            "Жуки": { "БМ": [665, 631, 735, 605, 605, 864, 735, 691, 432, 648, 648, 735], "БДР": { "Общий": [171, 162, 189, 156, 156, 222, 189, 178, 111, 167, 167, 189] } },
-            "Немо": { "БМ": [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500], "БДР": { "Общий": [800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800] } },
-            "Парк Горького": { "БМ": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "БДР": { "Общий": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
+            "Орион": { "БМ": [4370, 1835, 2840, 2666, 5681, 7429, 8739, 8303, 3933, 3583, 3059, 2971], "БДР": { "Горизонтальный голубой": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283], "Горизонтальный серый": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283], "Горизонтальный фиолетовый": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283], "Вертикальный серый": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283] } },
+            "МКД": { "БМ": [2418, 835, 1539, 1319, 1627, 2418, 3737, 3166, 1407, 616, 967, 1407], "БДР": { "Светлое": [905, 313, 576, 494, 609, 905, 1398, 1184, 526, 230, 362, 526], "Тёмное": [904, 312, 575, 493, 608, 904, 1397, 1184, 526, 230, 361, 526] } },
+            "Робостанция": { "БМ": [1015, 525, 560, 630, 875, 1120, 1120, 1155, 665, 735, 630, 665], "БДР": { "Робо": [1121, 580, 619, 696, 967, 1237, 1237, 1276, 735, 812, 696, 735] } },
+            "Атом": { "БМ": [1108, 819, 1253, 1397, 1253, 1436, 1590, 1301, 819, 867, 675, 626], "БДР": { "Атом": [813, 601, 919, 1025, 919, 1053, 1166, 954, 601, 636, 495, 459] } },
+            "СМП": { "БМ": [967, 532, 580, 532, 580, 822, 1063, 1063, 532, 532, 483, 532], "БДР": { "Ну погоди": [184, 101, 111, 101, 111, 157, 203, 203, 101, 101, 92, 101], "Чебурашка": [184, 102, 111, 102, 111, 156, 203, 203, 101, 101, 92, 101], "Телевизор": [185, 101, 110, 101, 110, 157, 202, 202, 102, 102, 92, 102] } },
+            "Е.гоу картинг": { "БМ": [272, 217, 245, 245, 272, 245, 272, 272, 245, 245, 245, 272], "БДР": { "E-go karting": [475, 380, 427, 427, 475, 427, 475, 475, 427, 427, 427, 475] } },
+            "Завидово": { "БМ": [1100, 733, 697, 660, 880, 990, 1393, 1467, 733, 697, 587, 587], "БДР": { "Завидово": [1037, 691, 657, 622, 830, 933, 1314, 1383, 691, 657, 553, 553] } },
+            "Сказка": { "БМ": [0, 0, 0, 0, 2609, 5739, 6783, 6783, 3130, 0, 0, 0], "БДР": { "Сказка горизонтальная": [0, 0, 0, 0, 268, 588, 695, 695, 321, 0, 0, 0], "Сказка вертикальная": [0, 0, 0, 0, 72, 158, 187, 187, 86, 0, 0, 0], "Альпаки": [0, 0, 0, 0, 71, 158, 187, 187, 87, 0, 0, 0] } },
+            "ФБ Орион": { "БМ": [0, 0, 0, 0, 1471, 2731, 2941, 3151, 1050, 0, 0, 0], "БДР": { "ФБ Орион": [0, 0, 0, 0, 1224, 2273, 2448, 2622, 874, 0, 0, 0] } },
+            "Лимпопо-96": { "БМ": [1549, 1192, 1669, 1430, 1371, 2265, 2861, 2801, 715, 1371, 1243, 1052], "БДР": { "Пляж": [826, 636, 890, 763, 731, 1208, 1526, 1494, 381, 731, 663, 561] } },
+            "Лимпопо-56": { "БМ": [961, 666, 666, 666, 740, 1183, 1775, 1627, 370, 814, 814, 665], "БДР": { "Пляж": [283, 196, 196, 196, 218, 349, 523, 480, 109, 240, 240, 196] } },
+            "Планета": { "БМ": [767, 460, 613, 153, 562, 971, 1278, 1176, 511, 613, 511, 358], "БДР": { "Пляж": [596, 357, 476, 119, 437, 754, 993, 913, 397, 476, 397, 278] } },
+            "Берег": { "БМ": [1479, 1093, 1286, 1157, 1093, 2314, 3150, 2957, 1157, 1221, 1029, 900], "БДР": { "Пляж": [778, 575, 676, 609, 575, 1218, 1657, 1556, 609, 643, 541, 474] } },
+            "Н2О": { "БМ": [2585, 1657, 1790, 1657, 1922, 2585, 3318, 2983, 1657, 1657, 2082, 1668], "БДР": { "Пляж": [1118, 717, 774, 717, 831, 1118, 1435, 1290, 717, 717, 900, 721] } },
+            "Океанариум-36": { "БМ": [1400, 1150, 1450, 1100, 1550, 1850, 2150, 2250, 1450, 1450, 1400, 1000], "БДР": { "Медуза": [560, 460, 580, 440, 620, 740, 860, 900, 580, 580, 560, 400], "Иллюминатор": [560, 460, 580, 440, 620, 740, 860, 900, 580, 580, 560, 400] } },
+            "Океанариум-56": { "БМ": [1063, 802, 940, 802, 894, 1008, 1100, 1123, 974, 985, 917, 1077], "БДР": { "Океанариум_56": [2720, 2053, 2405, 2053, 2288, 2581, 2816, 2875, 2493, 2523, 2347, 2757] } },
+            "ТУР": { "БМ": [857, 571, 643, 607, 714, 857, 1071, 1071, 571, 643, 571, 429], "БДР": { "Аттракционы": [358, 239, 269, 254, 299, 358, 448, 448, 239, 269, 239, 179] } },
+            "Лемар": { "БМ": [0, 0, 265, 371, 741, 900, 900, 1006, 450, 450, 0, 0], "БДР": { "Лемар": [0, 0, 183, 257, 513, 623, 623, 697, 312, 312, 0, 0] } },
+            "Тополя": { "БМ": [0, 0, 0, 0, 2720, 3360, 4800, 4320, 640, 0, 0, 0], "БДР": { "Тополя": [0, 0, 0, 0, 340, 420, 600, 540, 80, 0, 0, 0] } },
+            "Ловко": { "БМ": [368, 257, 294, 257, 257, 478, 441, 478, 243, 265, 338, 244], "БДР": { "Ловко": [133, 93, 107, 93, 93, 173, 160, 173, 88, 96, 123, 88] } },
+            "Жуки": { "БМ": [665, 631, 735, 605, 605, 864, 735, 691, 432, 648, 648, 735], "БДР": { "Жуки": [171, 162, 189, 156, 156, 222, 189, 178, 111, 167, 167, 189] } },
+            "Немо": { "БМ": [1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500], "БДР": { "Пляж": [800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800] } },
+            "Парк Горького": { "БМ": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "БДР": { "Парк Горького": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } }
         };
 
         const paperRatios = { "Остров мечты": 14.5, "Орион": 13.2, "МКД": 12.4, "Атом": 14.8, "СМП": 11.5, "Е.гоу картинг": 10.2, "Лимпопо-96": 13.1, "Лимпопо-56": 12.8, "Жуки": 14.1, "Берег": 12.5, "Н2О": 11.9, "Океанариум-36": 13.8, "Лемар": 12.0, "Тополя": 10.5, "Немо": 11.2, "Сказка": 12.0, "ФБ Орион": 12.0, "Завидово": 12.0, "Океанариум-56": 12.0, "ТУР": 12.0, "Ловко": 12.0, "Планета": 12.0, "Робостанция": 12.0, "Парк Горького": 12.0 };
@@ -290,13 +260,13 @@
         let records = JSON.parse(localStorage.getItem('tmcERP_records')) || [];
         let warehouse = JSON.parse(localStorage.getItem('tmcERP_warehouse')) || { bm: 0, paper: 0, bdr: {} };
         let editingIndex = -1;
+        let bdrAccum = {};
 
         function showTab(tabName, event) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             document.getElementById('tab-' + tabName).classList.add('active');
             if (event && event.target) event.target.classList.add('active');
-            
             if (tabName === 'dashboard') renderDashboard();
             if (tabName === 'history') renderHistory();
             if (tabName === 'warehouse') renderWarehouseDisplay();
@@ -328,32 +298,59 @@
                     bdrSelect.appendChild(option);
                 }
             }
+            renderBdrAccum();
         }
 
         function toggleBdrType() {
             const product = document.getElementById('reportProduct').value;
-            const group = document.getElementById('bdrTypeGroup');
-            if (product === 'БДР') {
-                group.classList.remove('hidden');
-            } else {
-                group.classList.add('hidden');
-            }
+            document.getElementById('bdrTypeGroup').classList.toggle('hidden', product !== 'БДР');
         }
-        
+
+        function toggleBdrAccum() {
+            const product = document.getElementById('reportProduct').value;
+            document.getElementById('bdrAccum').classList.toggle('hidden', product !== 'БДР');
+            if (product === 'БДР') renderBdrAccum();
+        }
+
+        function renderBdrAccum() {
+            const studio = document.getElementById('reportStudio').value;
+            const list = document.getElementById('bdrAccumList');
+            if (!list) return;
+            list.innerHTML = '';
+            bdrAccum = {};
+            if (monthlyPlans[studio] && monthlyPlans[studio]["БДР"]) {
+                for (const type in monthlyPlans[studio]["БДР"]) {
+                    bdrAccum[type] = 0;
+                    list.innerHTML += `
+                        <div class="form-group">
+                            <label>${type}:</label>
+                            <input type="number" class="bdr-accum-input" data-type="${type}" value="0" oninput="updateBdrAccum()">
+                        </div>
+                    `;
+                }
+            }
+            document.getElementById('bdrAccumSum').value = 0;
+        }
+
+        function updateBdrAccum() {
+            let sum = 0;
+            document.querySelectorAll('.bdr-accum-input').forEach(input => {
+                bdrAccum[input.dataset.type] = parseFloat(input.value) || 0;
+                sum += bdrAccum[input.dataset.type];
+            });
+            document.getElementById('bdrAccumSum').value = sum;
+        }
+
         function toggleStartType() {
             const type = document.getElementById('startType').value;
             document.getElementById('startWarehouseBlock').classList.toggle('hidden', type !== 'warehouse');
             document.getElementById('startStudioBlock').classList.toggle('hidden', type !== 'studio');
-            
-            if (type === 'warehouse') {
-                renderStartWhInputs();
-            }
+            if (type === 'warehouse') renderStartWhInputs();
         }
 
         function renderStartWhInputs() {
             document.getElementById('startWhBm').value = warehouse.bm;
             document.getElementById('startWhPaper').value = warehouse.paper;
-            
             const bdrList = document.getElementById('startWhBdrList');
             bdrList.innerHTML = '';
             const allTypes = new Set();
@@ -375,11 +372,9 @@
         function saveStartWarehouse() {
             warehouse.bm = parseFloat(document.getElementById('startWhBm').value) || 0;
             warehouse.paper = parseFloat(document.getElementById('startWhPaper').value) || 0;
-            
             document.querySelectorAll('.bdr-wh-input').forEach(input => {
                 warehouse.bdr[input.dataset.type] = parseFloat(input.value) || 0;
             });
-            
             localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
             alert("Стартовый склад зафиксирован!");
             showTab('warehouse', {target: document.querySelectorAll('.tab-btn')[3]});
@@ -388,7 +383,6 @@
         function renderWarehouseDisplay() {
             document.getElementById('whBmDisplay').innerText = warehouse.bm;
             document.getElementById('whPaperDisplay').innerText = warehouse.paper;
-            
             const bdrDisplay = document.getElementById('warehouseBdrDisplay');
             bdrDisplay.innerHTML = '';
             for (const type in warehouse.bdr) {
@@ -412,12 +406,7 @@
 
         function toggleStartBdrType() {
             const product = document.getElementById('startProduct').value;
-            const group = document.getElementById('startBdrTypeGroup');
-            if (product === 'БДР') {
-                group.classList.remove('hidden');
-            } else {
-                group.classList.add('hidden');
-            }
+            document.getElementById('startBdrTypeGroup').classList.toggle('hidden', product !== 'БДР');
         }
 
         function addStartRecord() {
@@ -425,36 +414,22 @@
             const product = document.getElementById('startProduct').value;
             let typeName = product;
             if (product === 'БДР') typeName += ` (${document.getElementById('startBdrType').value})`;
-
             const start = parseFloat(document.getElementById('startBalanceInput').value) || 0;
             const post = parseFloat(document.getElementById('startPostInput').value) || 0;
-
-            if (start === 0 && post === 0) {
-                alert("Заполните стартовые данные!");
-                return;
-            }
-
+            if (start === 0 && post === 0) { alert("Заполните стартовые данные!"); return; }
             let existingIdx = records.findIndex(r => r.studio === studio && r.product === typeName && r.isStart);
-            
-            const startRecord = { 
-                startDate: '2026-12-28', endDate: '2027-01-04', studio, product: typeName, 
+            const startRecord = {
+                startDate: '2026-12-28', endDate: '2027-01-04', studio, product: typeName,
                 start: start, post: post, end: start + post, plan: 0, minStock: 0, factSales: 0, recommendation: 0, weeksLeft: 0, minus: 0,
                 isStart: true
             };
-
-            if (existingIdx >= 0) {
-                records[existingIdx] = startRecord;
-            } else {
-                records.push(startRecord);
-            }
-
+            if (existingIdx >= 0) records[existingIdx] = startRecord;
+            else records.push(startRecord);
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
-            
             if (product === 'БМ') warehouse.bm -= post;
             else if (product === 'Бумага А6') warehouse.paper -= post;
             else if (product === 'БДР') warehouse.bdr[document.getElementById('startBdrType').value] -= post;
             localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
-
             alert("Старт для студии зафиксирован!");
             document.getElementById('startBalanceInput').value = '';
             document.getElementById('startPostInput').value = '';
@@ -465,12 +440,10 @@
             const product = document.getElementById('reportProduct').value;
             const dateStr = document.getElementById('reportDate').value;
             if (!dateStr || !studio) return;
-            
             const date = new Date(dateStr);
             const monthIndex = date.getMonth();
             let monthPlan = 0, minStock = 0;
             let typeName = product;
-
             if (product === 'БМ') {
                 monthPlan = monthlyPlans[studio]["БМ"][monthIndex];
                 minStock = minStocks[studio]["БМ"];
@@ -487,30 +460,19 @@
                     totalTMC += monthlyPlans[studio]["БДР"][type][monthIndex] || 0;
                 }
                 monthPlan = Math.round(totalTMC * (paperRatios[studio] || 12.0));
-                minStock = 0; 
+                minStock = 0;
             }
-
             document.getElementById('plannedSales').value = Math.round(monthPlan / 4);
             document.getElementById('minStock').value = minStock;
-
             let latestRecord = null;
             let latestDate = new Date(0);
-
             records.forEach(r => {
                 if (r.studio === studio && r.product === typeName) {
                     const d = new Date(r.endDate);
-                    if (d > latestDate) {
-                        latestDate = d;
-                        latestRecord = r;
-                    }
+                    if (d > latestDate) { latestDate = d; latestRecord = r; }
                 }
             });
-
-            if (latestRecord) {
-                document.getElementById('startBalance').value = latestRecord.end;
-            } else {
-                document.getElementById('startBalance').value = 0;
-            }
+            document.getElementById('startBalance').value = latestRecord ? latestRecord.end : 0;
         }
 
         function addRecord() {
@@ -518,45 +480,34 @@
             const product = document.getElementById('reportProduct').value;
             let typeName = product;
             if (product === 'БДР') typeName += ` (${document.getElementById('reportBdrType').value})`;
-
             const endDate = document.getElementById('reportDate').value;
             const start = parseFloat(document.getElementById('startBalance').value) || 0;
             const post = parseFloat(document.getElementById('postuplenie').value) || 0;
             const end = parseFloat(document.getElementById('endBalance').value) || 0;
             const plan = parseFloat(document.getElementById('plannedSales').value) || 0;
             const minStock = parseFloat(document.getElementById('minStock').value) || 0;
-
-            if (!endDate || end === 0) {
-                alert("Заполните остаток на конец!");
-                return;
-            }
-
+            if (!endDate || end === 0) { alert("Заполните остаток на конец!"); return; }
             if (product === 'БМ') warehouse.bm -= post;
             else if (product === 'Бумага А6') warehouse.paper -= post;
             else if (product === 'БДР') warehouse.bdr[document.getElementById('reportBdrType').value] -= post;
             localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
-
             const factSales = (start + post) - end;
             let recommendation = (minStock + plan) - end;
             if (recommendation < 0) recommendation = 0;
             if (recommendation > 0) recommendation = Math.ceil(recommendation / 100) * 100;
             let weeksLeft = plan > 0 ? (end / plan).toFixed(1) : 0;
             let minus = end < minStock ? end - minStock : 0;
-
             const sd = new Date(endDate);
             sd.setDate(sd.getDate() - 7);
             const startDateStr = sd.toISOString().split('T')[0];
-
-            records.push({ 
-                startDate: startDateStr, endDate, studio, product: typeName, 
-                start, post, end, plan, minStock, factSales, recommendation, weeksLeft, minus, isStart: false
+            records.push({
+                startDate: startDateStr, endDate, studio, product: typeName,
+                start, post, end, plan, minStock, factSales, recommendation, weeksLeft, minus, isStart: false,
+                bdrFact: product === 'БДР' ? Object.assign({}, bdrAccum) : null
             });
-            
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
-            
             document.getElementById('postuplenie').value = '';
             document.getElementById('endBalance').value = '';
-
             alert("Запись добавлена, склад обновлен!");
             showTab('history', {target: document.querySelectorAll('.tab-btn')[2]});
         }
@@ -571,7 +522,6 @@
                     warehouse.bdr[type] = (warehouse.bdr[type] || 0) + r.post;
                 }
                 localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
-
                 records.splice(index, 1);
                 localStorage.setItem('tmcERP_records', JSON.stringify(records));
                 renderHistory();
@@ -595,7 +545,6 @@
             const r = records[editingIndex];
             const newPost = parseFloat(document.getElementById('editPost').value) || 0;
             const newEnd = parseFloat(document.getElementById('editEnd').value) || 0;
-
             const diff = newPost - r.post;
             if (r.product.includes('БМ')) warehouse.bm -= diff;
             else if (r.product.includes('Бумага')) warehouse.paper -= diff;
@@ -604,18 +553,15 @@
                 warehouse.bdr[type] = (warehouse.bdr[type] || 0) - diff;
             }
             localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
-
             r.post = newPost;
             r.end = newEnd;
             r.factSales = (r.start + newPost) - newEnd;
-            
             let rec = (r.minStock + r.plan) - newEnd;
             if (rec < 0) rec = 0;
             if (rec > 0) rec = Math.ceil(rec / 100) * 100;
             r.recommendation = rec;
             r.weeksLeft = r.plan > 0 ? (newEnd / r.plan).toFixed(1) : 0;
             r.minus = newEnd < r.minStock ? newEnd - r.minStock : 0;
-
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
             closeModal();
             renderHistory();
@@ -630,11 +576,14 @@
                 const dateRange = `${sd.getDate()}.${(sd.getMonth()+1)} - ${ed.getDate()}.${(ed.getMonth()+1)}`;
                 const diff = r.factSales - r.plan;
                 const diffColor = diff >= 0 ? 'success' : 'danger';
-
+                let bdrFactHtml = '';
+                if (r.bdrFact) {
+                    bdrFactHtml = '<br><small>' + Object.entries(r.bdrFact).filter(([k,v]) => v > 0).map(([k,v]) => `${k}: ${v}`).join(', ') + '</small>';
+                }
                 tbody.innerHTML += `
                     <tr>
                         <td>${dateRange}${r.isStart ? '<br><small style="color:#3498db">СТАРТ</small>' : ''}</td>
-                        <td>${r.studio}<br><small>${r.product}</small></td>
+                        <td>${r.studio}<br><small>${r.product}</small>${bdrFactHtml}</td>
                         <td>${r.start}</td>
                         <td>${r.post}</td>
                         <td>${r.end}</td>
@@ -651,11 +600,9 @@
         function renderDashboard() {
             let red = 0, yellow = 0, green = 0;
             let html = '';
-            
             for (const studio in monthlyPlans) {
                 const studioRecords = records.filter(r => r.studio === studio && !r.isStart);
                 const lastRecord = studioRecords.length > 0 ? studioRecords[0] : null;
-                
                 if (lastRecord) {
                     if (lastRecord.minus < 0) {
                         red++;
@@ -674,30 +621,22 @@
             document.getElementById('dashboardList').innerHTML = html || '<p>Пока нет данных для анализа</p>';
         }
 
-        // ОБНОВЛЕННАЯ ВКЛАДКА ЗАКАЗЫ (с учетом всех видов БДР)
         function renderOrders() {
             const div = document.getElementById('ordersList');
             div.innerHTML = '';
-
             let html = '<h3 style="margin-bottom:10px;">Состояние склада:</h3>';
-
-            // БМ
             if (warehouse.bm > 0) {
-                let totalAvgBm = 0;
-                let countBm = 0;
+                let totalAvgBm = 0, countBm = 0;
                 for (const s in monthlyPlans) {
-                     if(monthlyPlans[s]["БМ"][0]) { totalAvgBm += monthlyPlans[s]["БМ"][0]; countBm++; }
+                    if(monthlyPlans[s]["БМ"][0]) { totalAvgBm += monthlyPlans[s]["БМ"][0]; countBm++; }
                 }
                 let avgWeekBm = (totalAvgBm / countBm) / 4;
                 let weeksBm = avgWeekBm > 0 ? (warehouse.bm / avgWeekBm).toFixed(1) : 99;
-                
                 let status = weeksBm < 3 ? '<span class="danger">СРОЧНО ЗАКАЗАТЬ!</span>' : (weeksBm < 4 ? '<span class="warn">Пора заказывать</span>' : '<span class="success">Запас есть</span>');
                 html += `<div class="light-card" style="margin-bottom:5px; text-align:left;"><strong>БМ:</strong> ${warehouse.bm} шт.<br><small>Хватит на ${weeksBm} нед. (${status})</small></div>`;
             } else {
                 html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>БМ:</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
             }
-
-            // Бумага
             if (warehouse.paper > 0) {
                 let totalAvgPaper = 0;
                 for (const s in monthlyPlans) {
@@ -712,37 +651,33 @@
             } else {
                 html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>Бумага А6:</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
             }
-
-            // БДР (по каждому виду)
             for (const type in warehouse.bdr) {
                 if (warehouse.bdr[type] > 0) {
-                    let totalAvgBdr = 0;
-                    let countBdr = 0;
+                    let totalAvgBdr = 0, countBdr = 0;
                     for (const s in monthlyPlans) {
                         if (monthlyPlans[s]["БДР"] && monthlyPlans[s]["БДР"][type]) {
-                            totalAvgBdr += monthlyPlans[s]["БДР"][type][0]; // Январь
+                            totalAvgBdr += monthlyPlans[s]["БДР"][type][0];
                             countBdr++;
                         }
                     }
                     let avgWeekBdr = (totalAvgBdr / (countBdr || 1)) / 4;
                     let weeksBdr = avgWeekBdr > 0 ? (warehouse.bdr[type] / avgWeekBdr).toFixed(1) : 99;
-
                     let status = weeksBdr < 3 ? '<span class="danger">СРОЧНО ЗАКАЗАТЬ!</span>' : (weeksBdr < 4 ? '<span class="warn">Пора заказывать</span>' : '<span class="success">Запас есть</span>');
                     html += `<div class="light-card" style="margin-bottom:5px; text-align:left;"><strong>БДР (${type}):</strong> ${warehouse.bdr[type]} шт.<br><small>Хватит на ${weeksBdr} нед. (${status})</small></div>`;
                 } else if (warehouse.bdr[type] === 0) {
-                     html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>БДР (${type}):</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
+                    html += `<div class="light-card danger" style="margin-bottom:5px; text-align:left;"><strong>БДР (${type}):</strong> 0 шт. (СРОЧНО ЗАКАЗАТЬ!)</div>`;
                 }
             }
-
             div.innerHTML = html;
         }
 
-        // --- ЗАПУСК ---
+        // ЗАПУСК
         initStudios();
         document.getElementById('reportDate').value = new Date().toISOString().split('T')[0];
         updateProductOptions();
         updateStartProductOptions();
         toggleStartType();
+        renderBdrAccum();
     </script>
 </body>
 </html>
