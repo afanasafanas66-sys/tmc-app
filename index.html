@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (ERP v5.2)</title>
+    <title>Учёт ТМЦ (ERP v5.3)</title>
     <style>
         :root { --bg: #12121a; --card: #1e1e2d; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; --edit: #3498db; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -47,7 +47,7 @@
 </head>
 <body>
 
-    <h1>📦 ERP: Управление ТМЦ (v5.2)</h1>
+    <h1>📦 ERP: Управление ТМЦ (v5.3)</h1>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('dashboard', event)">Светофор</button>
@@ -412,7 +412,7 @@
             document.getElementById('startPostInput').value = '';
         }
 
-        // --- ОБНОВЛЁННЫЙ updatePlan (два прогноза, в реальном времени) ---
+        // --- ИСПРАВЛЕННЫЙ updatePlan (start + post, а не end + post) ---
         function updatePlan() {
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
@@ -444,7 +444,7 @@
             document.getElementById('plannedSales').value = planWeek;
             document.getElementById('minStock').value = minStock;
 
-            // Ищем последнюю запись (начало)
+            // Ищем последнюю запись (старт)
             let latestRecord = null, latestDate = new Date(0);
             records.forEach(r => {
                 if (r.studio === studio && r.product === typeName) {
@@ -453,11 +453,12 @@
                 }
             });
 
-            const start = latestRecord ? latestRecord.end : 0;
+            // ИСПРАВЛЕНО: берём start (731), а не end (1181)
+            const start = latestRecord ? latestRecord.start : 0;
             const startPlusPost = start + (latestRecord ? latestRecord.post : 0);
             document.getElementById('startPlusPost').value = startPlusPost;
 
-            // Факт прошлой недели (для прогноза "по факту")
+            // Факт прошлой недели
             let factPast = 0;
             records.filter(r => r.studio === studio && r.product === typeName && !r.isStart).forEach(r => {
                 if (r.factSales) factPast = r.factSales;
@@ -466,7 +467,6 @@
             const end = parseFloat(document.getElementById('endBalance').value) || 0;
             const post = parseFloat(document.getElementById('postuplenie').value) || 0;
 
-            // Факт реализации
             const fact = end > 0 ? (startPlusPost - end) : 0;
             document.getElementById('factSales').value = fact;
 
