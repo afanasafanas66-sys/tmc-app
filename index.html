@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (ERP v5.3)</title>
+    <title>Учёт ТМЦ (ERP v5.5)</title>
     <style>
         :root { --bg: #12121a; --card: #1e1e2d; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; --edit: #3498db; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -47,7 +47,7 @@
 </head>
 <body>
 
-    <h1>📦 ERP: Управление ТМЦ (v5.3)</h1>
+    <h1>📦 ERP: Управление ТМЦ (v5.5)</h1>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('dashboard', event)">Светофор</button>
@@ -146,6 +146,34 @@
     <!-- ИСТОРИЯ -->
     <div id="tab-history" class="tab-content">
         <h2>История операций</h2>
+        <div class="info-box">Фильтруй и скачивай CSV (откроется в Excel / Google Таблицах).</div>
+
+        <div class="form-group">
+            <label>Студия:</label>
+            <select id="histStudio" onchange="renderHistory()">
+                <option value="all">Все студии</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Товар:</label>
+            <select id="histProduct" onchange="renderHistory()">
+                <option value="all">Все товары</option>
+                <option value="БМ">БМ</option>
+                <option value="БДР">БДР</option>
+                <option value="Бумага">Бумага А6</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Период с:</label>
+            <input type="date" id="histFrom" onchange="renderHistory()">
+        </div>
+        <div class="form-group">
+            <label>Период по:</label>
+            <input type="date" id="histTo" onchange="renderHistory()">
+        </div>
+
+        <button onclick="downloadHistoryCSV()">📥 Скачать CSV</button>
+
         <div class="table-wrap">
             <table>
                 <thead>
@@ -412,7 +440,7 @@
             document.getElementById('startPostInput').value = '';
         }
 
-        // --- ИСПРАВЛЕННЫЙ updatePlan (start + post, а не end + post) ---
+        // --- updatePlan (v5.5: "по факту" от факта текущей недели) ---
         function updatePlan() {
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
@@ -453,16 +481,9 @@
                 }
             });
 
-            // ИСПРАВЛЕНО: берём start (731), а не end (1181)
             const start = latestRecord ? latestRecord.start : 0;
             const startPlusPost = start + (latestRecord ? latestRecord.post : 0);
             document.getElementById('startPlusPost').value = startPlusPost;
-
-            // Факт прошлой недели
-            let factPast = 0;
-            records.filter(r => r.studio === studio && r.product === typeName && !r.isStart).forEach(r => {
-                if (r.factSales) factPast = r.factSales;
-            });
 
             const end = parseFloat(document.getElementById('endBalance').value) || 0;
             const post = parseFloat(document.getElementById('postuplenie').value) || 0;
@@ -472,7 +493,7 @@
 
             // Прогноз БЕЗ поступления
             const fcNoPostPlan = end - planWeek;
-            const fcNoPostFact = end - factPast;
+            const fcNoPostFact = end - fact;   // ИСПРАВЛЕНО: fact (текущей), не factPast
             document.getElementById('fcNoPostPlan').innerText = fcNoPostPlan;
             document.getElementById('fcNoPostFact').innerText = fcNoPostFact;
             document.getElementById('fcNoPostPlan').className = fcNoPostPlan < 0 ? 'danger' : 'success';
@@ -480,7 +501,7 @@
 
             // Прогноз С поступлением
             const fcWithPostPlan = end + post - planWeek;
-            const fcWithPostFact = end + post - factPast;
+            const fcWithPostFact = end + post - fact;   // ИСПРАВЛЕНО: fact (текущей), не factPast
             document.getElementById('fcWithPostPlan').innerText = fcWithPostPlan;
             document.getElementById('fcWithPostFact').innerText = fcWithPostFact;
             document.getElementById('fcWithPostPlan').className = fcWithPostPlan < 0 ? 'danger' : 'success';
@@ -583,10 +604,40 @@
             renderHistory();
         }
 
+        function initHistFilters() {
+            const sel = document.getElementById('histStudio');
+            sel.innerHTML = '<option value="all">Все студии</option>';
+            for (const studio in monthlyPlans) {
+                const option = document.createElement('option');
+                option.value = studio;
+                option.textContent = studio;
+                sel.appendChild(option);
+            }
+        }
+
+        function getFilteredRecords() {
+            const studio = document.getElementById('histStudio').value;
+            const product = document.getElementById('histProduct').value;
+            const from = document.getElementById('histFrom').value;
+            const to = document.getElementById('histTo').value;
+            return records.filter(r => {
+                if (studio !== 'all' && r.studio !== studio) return false;
+                if (product !== 'all' && !r.product.includes(product)) return false;
+                if (from && new Date(r.endDate) < new Date(from)) return false;
+                if (to && new Date(r.endDate) > new Date(to)) return false;
+                return true;
+            });
+        }
+
         function renderHistory() {
             const tbody = document.getElementById('historyBody');
             tbody.innerHTML = '';
-            records.sort((a, b) => new Date(b.endDate) - new Date(a.endDate)).forEach((r, index) => {
+            const filtered = getFilteredRecords().sort((a, b) => new Date(b.endDate) - new Date(a.endDate));
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6">Нет записей по фильтру</td></tr>';
+                return;
+            }
+            filtered.forEach((r) => {
                 const sd = new Date(r.startDate);
                 const ed = new Date(r.endDate);
                 const dateRange = `${sd.getDate()}.${(sd.getMonth()+1)} - ${ed.getDate()}.${(ed.getMonth()+1)}`;
@@ -600,12 +651,31 @@
                         <td>${r.end}</td>
                         <td>${r.factSales} <br><small class="${diffColor}">(${r.plan})</small></td>
                         <td>
-                            <button class="btn-small btn-edit" onclick="openEdit(${index})">✏️</button>
-                            <button class="btn-small btn-del" onclick="deleteRecord(${index})">🗑️</button>
+                            <button class="btn-small btn-edit" onclick="openEdit(${records.indexOf(r)})">✏️</button>
+                            <button class="btn-small btn-del" onclick="deleteRecord(${records.indexOf(r)})">🗑️</button>
                         </td>
                     </tr>
                 `;
             });
+        }
+
+        function downloadHistoryCSV() {
+            const filtered = getFilteredRecords();
+            if (filtered.length === 0) { alert("Нет данных для скачивания"); return; }
+            const header = ['Период с', 'Период по', 'Студия', 'Товар', 'Нач.+Пост.', 'Конец', 'Факт', 'План', 'Отклонение', 'Неснижаемый'];
+            const rows = filtered.map(r => [
+                r.startDate, r.endDate, r.studio, r.product,
+                r.start, r.end, r.factSales, r.plan,
+                r.factSales - r.plan, r.minStock
+            ]);
+            const csv = [header, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `отчёт_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
         }
 
         function renderDashboard() {
@@ -686,6 +756,7 @@
         updateProductOptions();
         updateStartProductOptions();
         toggleStartType();
+        initHistFilters();
     </script>
 </body>
 </html>
