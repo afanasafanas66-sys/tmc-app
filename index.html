@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Учёт ТМЦ (ERP v5.1)</title>
+    <title>Учёт ТМЦ (ERP v5.2)</title>
     <style>
         :root { --bg: #12121a; --card: #1e1e2d; --accent: #4ecca3; --text: #eee; --danger: #e94560; --warn: #f9a826; --edit: #3498db; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
@@ -40,11 +40,14 @@
         .modal.active { display: flex; }
         .info-box { background: #1e1e2d; border-left: 4px solid var(--accent); padding: 10px; margin-bottom: 15px; font-size: 12px; }
         .warehouse-info { font-size: 18px; margin-bottom: 10px; color: var(--text); }
+        .forecast-block { background: #0f0f16; border: 1px solid #333; border-radius: 5px; padding: 10px; margin: 10px 0; }
+        .forecast-block h3 { font-size: 13px; color: var(--accent); margin-bottom: 8px; }
+        .forecast-row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
     </style>
 </head>
 <body>
 
-    <h1>📦 ERP: Управление ТМЦ (v5.1)</h1>
+    <h1>📦 ERP: Управление ТМЦ (v5.2)</h1>
 
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('dashboard', event)">Светофор</button>
@@ -69,15 +72,19 @@
     <!-- ОТЧЁТ -->
     <div id="tab-report" class="tab-content">
         <h2>Внести данные за неделю</h2>
-        <div class="info-box">"Остаток на начало" подтягивается автоматически из прошлой недели.</div>
-        
+        <div class="info-box">Введи остаток на конец недели — прогноз пересчитается сразу. Поступление — по факту.</div>
+
+        <div class="form-group">
+            <label>Дата конца недели:</label>
+            <input type="date" id="reportDate" onchange="updatePlan()">
+        </div>
         <div class="form-group">
             <label>Студия:</label>
-            <select id="reportStudio" onchange="updateProductOptions(); updatePlan(); renderBdrAccum();"></select>
+            <select id="reportStudio" onchange="updateProductOptions(); updatePlan();"></select>
         </div>
         <div class="form-group">
             <label>Продукт:</label>
-            <select id="reportProduct" onchange="toggleBdrType(); updatePlan(); toggleBdrAccum();">
+            <select id="reportProduct" onchange="toggleBdrType(); updatePlan();">
                 <option value="БМ">БМ</option>
                 <option value="БДР">БДР</option>
                 <option value="Бумага А6">Бумага А6</option>
@@ -87,38 +94,52 @@
             <label>Вид БДР:</label>
             <select id="reportBdrType" onchange="updatePlan()"></select>
         </div>
-        <div id="bdrAccum" class="hidden">
-            <div class="info-box">Введи по каждому виду — сумма копится. Сравнение с прогнозом — по общей сумме.</div>
-            <div id="bdrAccumList"></div>
-            <div class="form-group">
-                <label>Сумма по видам (авто):</label>
-                <input type="number" id="bdrAccumSum" readonly style="opacity: 0.7;">
-            </div>
+
+        <div class="form-group">
+            <label>Сумма по видам (авто):</label>
+            <input type="number" id="bdrAccumSum" readonly style="opacity: 0.7;">
+        </div>
+
+        <div class="form-group">
+            <label>Остаток на 28.12 + Поставка (авто):</label>
+            <input type="number" id="startPlusPost" readonly style="opacity: 0.7; background: #000;">
+        </div>
+
+        <div class="form-group">
+            <label>Остаток на конец (введи факт):</label>
+            <input type="number" id="endBalance" placeholder="Например: 500" oninput="updatePlan()">
+        </div>
+
+        <div class="forecast-block" id="forecastNoPost">
+            <h3>Прогноз на следующую неделю (БЕЗ поступления)</h3>
+            <div class="forecast-row"><span>По прогнозу:</span><span id="fcNoPostPlan" class="danger">0</span></div>
+            <div class="forecast-row"><span>По факту:</span><span id="fcNoPostFact" class="danger">0</span></div>
+        </div>
+
+        <div class="form-group">
+            <label>Поступление (факт):</label>
+            <input type="number" id="postuplenie" placeholder="Например: 700" oninput="updatePlan()">
+        </div>
+
+        <div class="forecast-block" id="forecastWithPost">
+            <h3>Прогноз на следующую неделю (С поступлением)</h3>
+            <div class="forecast-row"><span>По прогнозу:</span><span id="fcWithPostPlan" class="success">0</span></div>
+            <div class="forecast-row"><span>По факту:</span><span id="fcWithPostFact" class="success">0</span></div>
+        </div>
+
+        <div class="form-group">
+            <label>Факт реализации (авто):</label>
+            <input type="number" id="factSales" readonly style="opacity: 0.7;">
         </div>
         <div class="form-group">
-            <label>Дата конца недели:</label>
-            <input type="date" id="reportDate" onchange="updatePlan()">
-        </div>
-        <div class="form-group">
-            <label>Остаток на начало (авто):</label>
-            <input type="number" id="startBalance" readonly style="opacity: 0.7; background: #000;">
-        </div>
-        <div class="form-group">
-            <label>Поступление (Спишется со склада):</label>
-            <input type="number" id="postuplenie" placeholder="Например: 1000">
-        </div>
-        <div class="form-group">
-            <label>Остаток на конец:</label>
-            <input type="number" id="endBalance" placeholder="Например: 3900">
-        </div>
-        <div class="form-group">
-            <label>Неснижаемый остаток:</label>
+            <label>Неснижаемый остаток (авто):</label>
             <input type="number" id="minStock" readonly style="opacity: 0.7;">
         </div>
         <div class="form-group">
-            <label>План на неделю:</label>
+            <label>План на неделю (авто):</label>
             <input type="number" id="plannedSales" readonly style="opacity: 0.7;">
         </div>
+
         <button onclick="addRecord()">Добавить и списать со склада</button>
     </div>
 
@@ -128,7 +149,7 @@
         <div class="table-wrap">
             <table>
                 <thead>
-                    <tr><th>Период</th><th>Студия / Товар</th><th>Нач.</th><th>Пост.</th><th>Кон.</th><th>Факт</th><th>Действия</th></tr>
+                    <tr><th>Период</th><th>Студия / Товар</th><th>Нач.+Пост.</th><th>Кон.</th><th>Факт</th><th>Действия</th></tr>
                 </thead>
                 <tbody id="historyBody"></tbody>
             </table>
@@ -180,8 +201,8 @@
                 </select>
             </div>
             <div class="form-group hidden" id="startBdrTypeGroup"><label>Вид БДР:</label><select id="startBdrType"></select></div>
-            <div class="form-group"><label>Остаток на 28.12.2026:</label><input type="number" id="startBalanceInput" placeholder="Например: 4500"></div>
-            <div class="form-group"><label>Поступления с 28.12 по 04.01:</label><input type="number" id="startPostInput" placeholder="Например: 1000"></div>
+            <div class="form-group"><label>Остаток на 28.12.2026:</label><input type="number" id="startBalanceInput" placeholder="Например: 731"></div>
+            <div class="form-group"><label>Поступление (31.12–4.01):</label><input type="number" id="startPostInput" placeholder="Например: 450"></div>
             <button onclick="addStartRecord()">Зафиксировать старт студии</button>
         </div>
     </div>
@@ -199,7 +220,6 @@
     </div>
 
     <script>
-        // --- НЕСНИЖАЕМЫЙ ОСТАТОК (с видами БДР) ---
         const minStocks = {
             "Остров мечты": { "БМ": 3000, "БДР": { "Красные гор": 1000, "Красные верт": 500, "Синие гор": 1000, "Синие верт": 500 } },
             "Орион": { "БМ": 2000, "БДР": { "Горизонтальный голубой": 2000, "Горизонтальный серый": 2000, "Горизонтальный фиолетовый": 2000, "Вертикальный серый": 2000 } },
@@ -227,7 +247,6 @@
             "Парк Горького": { "БМ": 0, "БДР": { "Парк Горького": 0 } }
         };
 
-        // --- ПРОГНОЗ (общий, с видами БДР) ---
         const monthlyPlans = {
             "Остров мечты": { "БМ": [7726, 4976, 5893, 6548, 6024, 7333, 8643, 8643, 5238, 5238, 4976, 4976], "БДР": { "Красные гор": [6494, 4183, 4953, 5504, 5063, 6164, 7265, 7265, 4403, 4403, 4183, 4183], "Красные верт": [1225, 789, 935, 1038, 955, 1163, 1371, 1371, 831, 831, 789, 789], "Синие гор": [3676, 2368, 2804, 3115, 2866, 3489, 4112, 4112, 2492, 2492, 2368, 2368], "Синие верт": [858, 552, 654, 727, 669, 814, 960, 960, 582, 582, 552, 552] } },
             "Орион": { "БМ": [4370, 1835, 2840, 2666, 5681, 7429, 8739, 8303, 3933, 3583, 3059, 2971], "БДР": { "Горизонтальный голубой": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283], "Горизонтальный серый": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283], "Горизонтальный фиолетовый": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283], "Вертикальный серый": [3357, 1410, 2182, 2048, 4364, 5706, 6713, 6378, 3021, 2752, 2350, 2283] } },
@@ -298,47 +317,11 @@
                     bdrSelect.appendChild(option);
                 }
             }
-            renderBdrAccum();
         }
 
         function toggleBdrType() {
             const product = document.getElementById('reportProduct').value;
             document.getElementById('bdrTypeGroup').classList.toggle('hidden', product !== 'БДР');
-        }
-
-        function toggleBdrAccum() {
-            const product = document.getElementById('reportProduct').value;
-            document.getElementById('bdrAccum').classList.toggle('hidden', product !== 'БДР');
-            if (product === 'БДР') renderBdrAccum();
-        }
-
-        function renderBdrAccum() {
-            const studio = document.getElementById('reportStudio').value;
-            const list = document.getElementById('bdrAccumList');
-            if (!list) return;
-            list.innerHTML = '';
-            bdrAccum = {};
-            if (monthlyPlans[studio] && monthlyPlans[studio]["БДР"]) {
-                for (const type in monthlyPlans[studio]["БДР"]) {
-                    bdrAccum[type] = 0;
-                    list.innerHTML += `
-                        <div class="form-group">
-                            <label>${type}:</label>
-                            <input type="number" class="bdr-accum-input" data-type="${type}" value="0" oninput="updateBdrAccum()">
-                        </div>
-                    `;
-                }
-            }
-            document.getElementById('bdrAccumSum').value = 0;
-        }
-
-        function updateBdrAccum() {
-            let sum = 0;
-            document.querySelectorAll('.bdr-accum-input').forEach(input => {
-                bdrAccum[input.dataset.type] = parseFloat(input.value) || 0;
-                sum += bdrAccum[input.dataset.type];
-            });
-            document.getElementById('bdrAccumSum').value = sum;
         }
 
         function toggleStartType() {
@@ -355,9 +338,7 @@
             bdrList.innerHTML = '';
             const allTypes = new Set();
             for (const s in minStocks) {
-                if (minStocks[s]["БДР"]) {
-                    for (const t in minStocks[s]["БДР"]) allTypes.add(t);
-                }
+                if (minStocks[s]["БДР"]) for (const t in minStocks[s]["БДР"]) allTypes.add(t);
             }
             allTypes.forEach(type => {
                 bdrList.innerHTML += `
@@ -426,15 +407,12 @@
             if (existingIdx >= 0) records[existingIdx] = startRecord;
             else records.push(startRecord);
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
-            if (product === 'БМ') warehouse.bm -= post;
-            else if (product === 'Бумага А6') warehouse.paper -= post;
-            else if (product === 'БДР') warehouse.bdr[document.getElementById('startBdrType').value] -= post;
-            localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
             alert("Старт для студии зафиксирован!");
             document.getElementById('startBalanceInput').value = '';
             document.getElementById('startPostInput').value = '';
         }
 
+        // --- ОБНОВЛЁННЫЙ updatePlan (два прогноза, в реальном времени) ---
         function updatePlan() {
             const studio = document.getElementById('reportStudio').value;
             const product = document.getElementById('reportProduct').value;
@@ -444,35 +422,69 @@
             const monthIndex = date.getMonth();
             let monthPlan = 0, minStock = 0;
             let typeName = product;
+
             if (product === 'БМ') {
-                monthPlan = monthlyPlans[studio]["БМ"][monthIndex];
-                minStock = minStocks[studio]["БМ"];
+                monthPlan = monthlyPlans[studio]["БМ"][monthIndex] || 0;
+                minStock = minStocks[studio]["БМ"] || 0;
             } else if (product === 'БДР') {
                 const bdrType = document.getElementById('reportBdrType').value;
                 if (monthlyPlans[studio]["БДР"][bdrType]) {
-                    monthPlan = monthlyPlans[studio]["БДР"][bdrType][monthIndex];
-                    minStock = minStocks[studio]["БДР"][bdrType];
+                    monthPlan = monthlyPlans[studio]["БДР"][bdrType][monthIndex] || 0;
+                    minStock = minStocks[studio]["БДР"][bdrType] || 0;
                 }
                 typeName += ` (${bdrType})`;
             } else {
                 let totalTMC = monthlyPlans[studio]["БМ"][monthIndex] || 0;
-                for (const type in monthlyPlans[studio]["БДР"]) {
-                    totalTMC += monthlyPlans[studio]["БДР"][type][monthIndex] || 0;
-                }
+                for (const type in monthlyPlans[studio]["БДР"]) totalTMC += monthlyPlans[studio]["БДР"][type][monthIndex] || 0;
                 monthPlan = Math.round(totalTMC * (paperRatios[studio] || 12.0));
                 minStock = 0;
             }
-            document.getElementById('plannedSales').value = Math.round(monthPlan / 4);
+
+            const planWeek = Math.round(monthPlan / 4);
+            document.getElementById('plannedSales').value = planWeek;
             document.getElementById('minStock').value = minStock;
-            let latestRecord = null;
-            let latestDate = new Date(0);
+
+            // Ищем последнюю запись (начало)
+            let latestRecord = null, latestDate = new Date(0);
             records.forEach(r => {
                 if (r.studio === studio && r.product === typeName) {
                     const d = new Date(r.endDate);
                     if (d > latestDate) { latestDate = d; latestRecord = r; }
                 }
             });
-            document.getElementById('startBalance').value = latestRecord ? latestRecord.end : 0;
+
+            const start = latestRecord ? latestRecord.end : 0;
+            const startPlusPost = start + (latestRecord ? latestRecord.post : 0);
+            document.getElementById('startPlusPost').value = startPlusPost;
+
+            // Факт прошлой недели (для прогноза "по факту")
+            let factPast = 0;
+            records.filter(r => r.studio === studio && r.product === typeName && !r.isStart).forEach(r => {
+                if (r.factSales) factPast = r.factSales;
+            });
+
+            const end = parseFloat(document.getElementById('endBalance').value) || 0;
+            const post = parseFloat(document.getElementById('postuplenie').value) || 0;
+
+            // Факт реализации
+            const fact = end > 0 ? (startPlusPost - end) : 0;
+            document.getElementById('factSales').value = fact;
+
+            // Прогноз БЕЗ поступления
+            const fcNoPostPlan = end - planWeek;
+            const fcNoPostFact = end - factPast;
+            document.getElementById('fcNoPostPlan').innerText = fcNoPostPlan;
+            document.getElementById('fcNoPostFact').innerText = fcNoPostFact;
+            document.getElementById('fcNoPostPlan').className = fcNoPostPlan < 0 ? 'danger' : 'success';
+            document.getElementById('fcNoPostFact').className = fcNoPostFact < 0 ? 'danger' : 'success';
+
+            // Прогноз С поступлением
+            const fcWithPostPlan = end + post - planWeek;
+            const fcWithPostFact = end + post - factPast;
+            document.getElementById('fcWithPostPlan').innerText = fcWithPostPlan;
+            document.getElementById('fcWithPostFact').innerText = fcWithPostFact;
+            document.getElementById('fcWithPostPlan').className = fcWithPostPlan < 0 ? 'danger' : 'success';
+            document.getElementById('fcWithPostFact').className = fcWithPostFact < 0 ? 'danger' : 'success';
         }
 
         function addRecord() {
@@ -481,17 +493,20 @@
             let typeName = product;
             if (product === 'БДР') typeName += ` (${document.getElementById('reportBdrType').value})`;
             const endDate = document.getElementById('reportDate').value;
-            const start = parseFloat(document.getElementById('startBalance').value) || 0;
+            const start = parseFloat(document.getElementById('startPlusPost').value) || 0;
             const post = parseFloat(document.getElementById('postuplenie').value) || 0;
             const end = parseFloat(document.getElementById('endBalance').value) || 0;
             const plan = parseFloat(document.getElementById('plannedSales').value) || 0;
             const minStock = parseFloat(document.getElementById('minStock').value) || 0;
+
             if (!endDate || end === 0) { alert("Заполните остаток на конец!"); return; }
+
             if (product === 'БМ') warehouse.bm -= post;
             else if (product === 'Бумага А6') warehouse.paper -= post;
             else if (product === 'БДР') warehouse.bdr[document.getElementById('reportBdrType').value] -= post;
             localStorage.setItem('tmcERP_warehouse', JSON.stringify(warehouse));
-            const factSales = (start + post) - end;
+
+            const factSales = start - end;
             let recommendation = (minStock + plan) - end;
             if (recommendation < 0) recommendation = 0;
             if (recommendation > 0) recommendation = Math.ceil(recommendation / 100) * 100;
@@ -500,10 +515,11 @@
             const sd = new Date(endDate);
             sd.setDate(sd.getDate() - 7);
             const startDateStr = sd.toISOString().split('T')[0];
+
             records.push({
                 startDate: startDateStr, endDate, studio, product: typeName,
-                start, post, end, plan, minStock, factSales, recommendation, weeksLeft, minus, isStart: false,
-                bdrFact: product === 'БДР' ? Object.assign({}, bdrAccum) : null
+                start: start, post: post, end: end, plan: plan, minStock: minStock,
+                factSales: factSales, recommendation: recommendation, weeksLeft: weeksLeft, minus: minus, isStart: false
             });
             localStorage.setItem('tmcERP_records', JSON.stringify(records));
             document.getElementById('postuplenie').value = '';
@@ -576,16 +592,11 @@
                 const dateRange = `${sd.getDate()}.${(sd.getMonth()+1)} - ${ed.getDate()}.${(ed.getMonth()+1)}`;
                 const diff = r.factSales - r.plan;
                 const diffColor = diff >= 0 ? 'success' : 'danger';
-                let bdrFactHtml = '';
-                if (r.bdrFact) {
-                    bdrFactHtml = '<br><small>' + Object.entries(r.bdrFact).filter(([k,v]) => v > 0).map(([k,v]) => `${k}: ${v}`).join(', ') + '</small>';
-                }
                 tbody.innerHTML += `
                     <tr>
                         <td>${dateRange}${r.isStart ? '<br><small style="color:#3498db">СТАРТ</small>' : ''}</td>
-                        <td>${r.studio}<br><small>${r.product}</small>${bdrFactHtml}</td>
+                        <td>${r.studio}<br><small>${r.product}</small></td>
                         <td>${r.start}</td>
-                        <td>${r.post}</td>
                         <td>${r.end}</td>
                         <td>${r.factSales} <br><small class="${diffColor}">(${r.plan})</small></td>
                         <td>
@@ -627,9 +638,7 @@
             let html = '<h3 style="margin-bottom:10px;">Состояние склада:</h3>';
             if (warehouse.bm > 0) {
                 let totalAvgBm = 0, countBm = 0;
-                for (const s in monthlyPlans) {
-                    if(monthlyPlans[s]["БМ"][0]) { totalAvgBm += monthlyPlans[s]["БМ"][0]; countBm++; }
-                }
+                for (const s in monthlyPlans) { if(monthlyPlans[s]["БМ"][0]) { totalAvgBm += monthlyPlans[s]["БМ"][0]; countBm++; } }
                 let avgWeekBm = (totalAvgBm / countBm) / 4;
                 let weeksBm = avgWeekBm > 0 ? (warehouse.bm / avgWeekBm).toFixed(1) : 99;
                 let status = weeksBm < 3 ? '<span class="danger">СРОЧНО ЗАКАЗАТЬ!</span>' : (weeksBm < 4 ? '<span class="warn">Пора заказывать</span>' : '<span class="success">Запас есть</span>');
@@ -677,7 +686,6 @@
         updateProductOptions();
         updateStartProductOptions();
         toggleStartType();
-        renderBdrAccum();
     </script>
 </body>
 </html>
